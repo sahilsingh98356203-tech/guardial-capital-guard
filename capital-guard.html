@@ -567,15 +567,35 @@ rules();setInterval(()=>{if(utcDay(Date.now())!==lostDay){lostDay=utcDay(Date.no
 $('watch').onclick=e=>{const b=e.target.closest('tr')?.querySelector('[data-c]');if(b){sel=b.dataset.c;ready=null;entryManual=false;redraw();renderFlow()}};
 $('uselive').onclick=()=>{entryManual=false;render();renderBook()};
 const FL=Object.fromEntries(C.map(c=>[c,{min:[],big:[],sizes:[],since:0}]));
+function onTick(e){const x=JSON.parse(e.data).data;if(!x?.s)return;const c=x.s.replace('USDT',''),now=Date.now();if(!FL[c])return;
+ if(x.e==='aggTrade'){const q=FL[c],t={t:now,usd:+x.p*+x.q,buy:!x.m};q.since=q.since||now;q.min.push(t);if(t.usd>=largeCut(q.sizes))q.big.push(t);q.sizes.push(t.usd);if(q.sizes.length>500)q.sizes.shift();if(q.min.length>2e4)q.min.shift();L[c]=+x.p}
+ else L[c]=+x.c;
+ T[c]=last=now;const d=D[c];if(d){d.hi=Math.max(d.hi,L[c]);d.lo=Math.min(d.lo,L[c])}
+ if(book.some(p=>p.coin===c&&exitWhy(p,L[c]))){watchStops();redraw()}}
+// Prices and trade flow on separate sockets: the high-frequency aggTrade
+// flood must never starve the 1s miniTickers that feed the price column
+// (AVAX/DOT showed "—" when both shared one combined stream).
 function connect(){
- const ws=new WebSocket('wss://data-stream.binance.vision/stream?streams='+C.flatMap(c=>[c.toLowerCase()+'usdt@miniTicker',c.toLowerCase()+'usdt@aggTrade']).join('/'));
- ws.onmessage=e=>{const x=JSON.parse(e.data).data;if(!x?.s)return;const c=x.s.replace('USDT',''),now=Date.now();if(!FL[c])return;
-  if(x.e==='aggTrade'){const q=FL[c],t={t:now,usd:+x.p*+x.q,buy:!x.m};q.since=q.since||now;q.min.push(t);if(t.usd>=largeCut(q.sizes))q.big.push(t);q.sizes.push(t.usd);if(q.sizes.length>500)q.sizes.shift();if(q.min.length>2e4)q.min.shift();L[c]=+x.p}
-  else L[c]=+x.c;
-  T[c]=last=now;const d=D[c];if(d){d.hi=Math.max(d.hi,L[c]);d.lo=Math.min(d.lo,L[c])}
-  if(book.some(p=>p.coin===c&&exitWhy(p,L[c]))){watchStops();redraw()}};
- ws.onclose=()=>{for(const c of C)FL[c]={min:[],big:[],sizes:[],since:0};setTimeout(connect,3000)};
+ const ws=new WebSocket('wss://data-stream.binance.vision/stream?streams='+C.map(c=>c.toLowerCase()+'usdt@miniTicker').join('/'));
+ ws.onmessage=onTick;
+ ws.onclose=()=>setTimeout(connect,3000);
 }
+function connectFlow(){
+ const ws=new WebSocket('wss://data-stream.binance.vision/stream?streams='+C.map(c=>c.toLowerCase()+'usdt@aggTrade').join('/'));
+ ws.onmessage=onTick;
+ ws.onclose=()=>{for(const c of C)FL[c]={min:[],big:[],sizes:[],since:0};setTimeout(connectFlow,3000)};
+}
+// REST seed + stale-coin fallback: any coin whose stream has not delivered
+// within the freshness window gets its price from ticker/price instead of
+// showing "—" forever. Fresh stream data is never overwritten.
+async function seedPrices(){
+ const stale=C.filter(c=>!fresh(c));if(!stale.length)return;
+ try{const q=encodeURIComponent(JSON.stringify(stale.map(c=>c+'USDT')));
+  for(const x of await get('https://data-api.binance.vision/api/v3/ticker/price?symbols='+q)){
+   const c=x.symbol.replace('USDT','');if(!FL[c]||fresh(c))continue;
+   L[c]=+x.price;T[c]=last=Date.now();const d=D[c];if(d){d.hi=Math.max(d.hi,L[c]);d.lo=Math.min(d.lo,L[c])}}
+ }catch{}}
+setInterval(seedPrices,5000);
 function connectLiqs(){
  const ws=new WebSocket('wss://fstream.binance.com/market/ws/!forceOrder@arr');
  ws.onopen=()=>{liqState='● connected';liqSince=Date.now();liqs=[]};
@@ -620,6 +640,6 @@ setInterval(()=>{const acct=num('acct'),st=journalStats(journal,utcDay(Date.now(
  if(streakLock&&!prevStreakLock)notify('GUARDIAL: locked for today',st.streak+' losses in a row. Stop until 00:00 UTC.');
  if(prevCool>0&&prevCool!==Infinity&&cool===0&&!streakLock)notify('GUARDIAL: cooldown ended','You may trade again — check the verdict first.');
  prevDailyHit=dailyHit;prevStreakLock=streakLock;prevCool=cool},5000);
-connect();connectLiqs();renderJournal();renderGateLog();renderReview();renderHabits();updateEraseButtons();runTests();refresh();funding();setInterval(render,1000);setInterval(funding,6e4);setInterval(refresh,6e5);
+connect();connectFlow();seedPrices();connectLiqs();renderJournal();renderGateLog();renderReview();renderHabits();updateEraseButtons();runTests();refresh();funding();setInterval(render,1000);setInterval(funding,6e4);setInterval(refresh,6e5);
 setInterval(()=>{if(C.some(c=>D[c]&&D[c].day!==Math.floor(Date.now()/864e5))){for(const c of C)delete D[c];refresh()}},3e4);
 </script></body></html>
