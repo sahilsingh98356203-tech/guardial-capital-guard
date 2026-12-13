@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GUARDIAL — Capital Protection Tools</title>
+<meta name="description" content="Paper-only crypto risk-management tools: Capital Guard and Risk Terminal. No live orders, no API keys, no price prediction.">
+<style>
+  :root{color-scheme:dark;--bg:#0b0f14;--card:#121922;--text:#e8eef5;--muted:#9fb0c1;--accent:#35d0a5;--border:#243242}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  main{max-width:920px;margin:0 auto;padding:56px 20px}
+  h1{font-size:42px;margin:0 0 10px;letter-spacing:.02em} .sub{color:var(--muted);font-size:18px;line-height:1.55;max-width:720px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:34px}
+  a.card{display:block;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;color:var(--text);text-decoration:none}
+  a.card:hover{border-color:var(--accent)} h2{margin:0 0 8px;font-size:22px} p{color:var(--muted);line-height:1.55}
+  .tag{display:inline-block;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:3px 10px;font-size:12px;margin-bottom:14px}
+  footer{margin-top:36px;color:var(--muted);font-size:14px;line-height:1.6;border-top:1px solid var(--border);padding-top:20px}
+</style>
+</head>
+<body>
+<main>
+  <h1>GUARDIAL</h1>
+  <p class="sub">Capital-protection tools for crypto traders. GUARDIAL does not predict price and does not place orders. It helps you size positions, respect daily limits, and stop before a bad day becomes a blown account.</p>
+  <div class="grid">
+    <a class="card" href="./capital-guard.html">
+      <span class="tag">PAPER ONLY</span>
+      <h2>Capital Guard</h2>
+      <p>Can I open this trade? Daily/weekly limits, position sizing, stop-hit checks, gate log, journal, habit and weekly review.</p>
+    </a>
+    <a class="card" href="./risk-terminal.html">
+      <span class="tag">PAPER ONLY</span>
+      <h2>Risk Terminal</h2>
+      <p>Today's range, position sizer, stop-hit table, paper book, correlated book stress and 14-day report card.</p>
+    </a>
+  </div>
+  <footer>
+    Educational / research use only. Not financial advice. No live trading, no exchange API keys, no account connection.
+    Market data comes from public Binance endpoints; your paper book and journal stay in your browser's local storage.
+    Past range behaviour does not guarantee future results.
+  </footer>
+</main>
+</body>
+</html>
