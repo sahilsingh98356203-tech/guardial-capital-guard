@@ -4,6 +4,10 @@ Paper-only crypto risk-management tools built by Sahil, a 3rd-year BTech student
 
 GUARDIAL does **not** predict price, does **not** place orders, and does **not** connect to any exchange account. It answers a different question: *given my account, my limits, and today's market range, is this trade sized safely — or should I stop?*
 
+## Live site
+
+**https://sahilsingh98356203-tech.github.io/guardial-capital-guard/**
+
 ## Live tools
 
 - **Capital Guard** (`capital-guard.html`) — "Can I open this trade?" Daily/weekly/monthly loss limits, max open risk, leverage cap, cooldown/lock, mandatory trade reason, gate log, paper journal, habit review and weekly review. Ships with self-tests in the file.
