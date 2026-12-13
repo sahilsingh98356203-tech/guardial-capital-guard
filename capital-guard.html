@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GUARDIAL Capital Guard</title><style>
+<title>GUARDIAL Capital Guard</title><meta name="description" content="Can I open this trade? Paper-only risk gate: daily/weekly limits, position sizing, stop-hit checks, gate log and habit review. No live orders, no API keys."><meta property="og:type" content="website"><meta property="og:title" content="GUARDIAL Capital Guard — Can I open this trade?"><meta property="og:description" content="Paper-only risk gate that can block a trade: leverage cap, sizing from your stop, stop-noise check, daily loss room. No live orders, no API keys, no prediction."><meta property="og:url" content="https://sahilsingh98356203-tech.github.io/guardial-capital-guard/capital-guard.html"><meta name="twitter:card" content="summary"><style>
 *{box-sizing:border-box}body{margin:0;background:#000;color:#e8e8e8;font:13px ui-monospace,Menlo,monospace}
 header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 12px;background:#ffa028;color:#000;font-weight:700}
 main{display:grid;gap:6px;padding:6px;grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
@@ -12,15 +12,20 @@ input,select{width:110px;background:#111;color:#ffa028;border:1px solid #444;pad
 #gate{border-width:2px}#verdict{font-size:26px;font-weight:700}.tiles{display:flex;flex-wrap:wrap;gap:24px;margin-top:8px}.tiles b{display:block;font-size:19px}
 ul{margin:6px 0;padding-left:18px}.btn{border:1px solid #ffa028;padding:5px 10px}button:disabled{opacity:.4;cursor:not-allowed}
 .split{display:flex;height:12px;background:#333;margin:8px 0}.split i{display:block;background:#3ddc84}.split i+i{background:#ff5a5a}
-@media(max-width:420px){main{grid-template-columns:1fr}}
+a{color:#ffa028}summary{cursor:pointer;color:#ffa028;font-size:12px;padding:6px 0;min-height:32px}
+input,select{min-height:36px;max-width:100%}#reason{max-width:100%}.btn{min-height:36px;display:inline-flex;align-items:center}
+:focus-visible{outline:2px solid #ffa028;outline-offset:2px}header a{color:#000}
+#hint{display:flex;gap:12px;flex-wrap:wrap;align-items:center;border:1px solid #ffa028;padding:8px 12px;margin:6px}
+@media(max-width:420px){main{grid-template-columns:1fr}label{display:block;margin-right:0}input,select{width:100%}#reason{width:100%}.big{font-size:24px}#verdict{font-size:21px}section{padding:8px}}
 </style></head><body>
-<header><span>GUARDIAL · CAPITAL GUARD</span><span id="status">CONNECTING</span><span id="clock"></span></header>
+<header><span>GUARDIAL · CAPITAL GUARD</span><span><a href="https://github.com/sahilsingh98356203-tech/guardial-capital-guard/issues" target="_blank" rel="noopener">Feedback</a> · <a href="https://github.com/sahilsingh98356203-tech/guardial-capital-guard" target="_blank" rel="noopener">GitHub</a></span><span id="status">CONNECTING</span><span id="clock"></span></header>
+<div id="hint" style="display:none"><span><b>How to use:</b> 1 · Set account &amp; limits &nbsp; 2 · Enter stop / target &nbsp; 3 · Obey the verdict — NO NEW TRADE means no trade.</span><button id="hintx" class="btn" type="button">Got it</button></div>
 <main>
-<section class="wide" id="gate"><h2>CAN I OPEN THIS TRADE?</h2><div id="verdict" role="status">CHECKING…</div><ul id="reasons"></ul><div class="tiles" id="tiles"></div></section>
+<section class="wide" id="gate"><h2>CAN I OPEN THIS TRADE?</h2><div id="verdict" role="status">CHECKING…</div><ul id="reasons"></ul><div class="tiles" id="tiles"></div><p><button id="copysum" class="btn" type="button">Copy verdict summary</button> <span id="copymsg" class="m" role="status"></span></p></section>
 <section class="wide"><h2>RISK BOARD · select a coin</h2><table><thead><tr><th>Coin</th><th>Price</th><th>Since 00:00</th><th>Range from 00:00 UTC</th><th>Range used</th><th>Volatility (vs own history)</th><th>Funding / 8h</th><th>Open interest 24h</th></tr></thead><tbody id="watch"></tbody></table></section>
 <section><h2 id="title">TODAY'S RANGE</h2><div class="big a" id="band">—</div><div id="levels"></div><div id="bar"><div id="fill"></div></div><div id="used" class="m"></div><svg id="chart" viewBox="0 0 240 100" preserveAspectRatio="none" role="img" aria-label="Price today against range"></svg></section>
 <section><h2>POSITION SIZER</h2>
-<label>Preset<select id="preset"><option value="safe">Safe</option><option value="normal" selected>Normal</option><option value="custom">Custom</option></select></label><label>Account USDT<input id="acct" type="number" min="0" value="1000"></label><label>Side<select id="side"><option value="1">Long</option><option value="-1">Short</option></select></label><label>Stop %<input id="stop" type="number" min="0" step="0.1" placeholder="range"></label><label>Target %<input id="target" type="number" min="0" step="0.1" placeholder="none"></label><label>Leverage<input id="lev" type="number" min="1" max="125" value="1"></label><label>Lost elsewhere today<input id="lost" type="number" min="0" value="0"></label>
+<label>Preset<select id="preset"><option value="safe">Safe</option><option value="normal" selected>Normal</option><option value="custom">Custom</option></select></label><label>Account USDT<input id="acct" type="number" min="0" value="1000"></label><label>Side<select id="side"><option value="1">Long</option><option value="-1">Short</option></select></label><label>Entry price<input id="entry" type="number" min="0" step="any" placeholder="live"></label><label>&nbsp;<button id="uselive" class="btn" type="button">Use live price</button></label><label>Stop %<input id="stop" type="number" min="0" step="0.1" placeholder="range"></label><label>Stop price<input id="stoppx" type="number" min="0" step="any" placeholder="auto"></label><label>Target %<input id="target" type="number" min="0" step="0.1" placeholder="none"></label><label>Target price<input id="targetpx" type="number" min="0" step="any" placeholder="auto"></label><div id="entrynote" class="m"></div><label>Leverage<input id="lev" type="number" min="1" max="125" value="1"></label><label>Lost elsewhere today<input id="lost" type="number" min="0" value="0"></label>
 <div id="presetsum" class="m"></div>
 <div id="lockmsg" class="a" role="status"></div>
 <div id="advanced" style="display:none">
@@ -28,21 +33,33 @@ ul{margin:6px 0;padding-left:18px}.btn{border:1px solid #ffa028;padding:5px 10px
 </div>
 <div class="m">Safe and Normal hide the advanced settings. Custom shows them. Limits lock for today (UTC): you can tighten them, not loosen them. This is a guard, not an unbreakable lock. Clearing browser storage bypasses it.</div>
 <table><tbody id="size"></tbody></table><div id="warn" class="r" role="status"></div></section>
-<section><h2>WILL NORMAL NOISE HIT MY STOP?</h2><table><thead><tr><th>Stop distance</th><th>Hit within 24h</th></tr></thead><tbody id="hits"></tbody></table><div class="m">For a trade opened at 00:00 UTC, on the side you chose, from the last 180 days adjusted for current volatility.</div></section>
-<section class="wide"><h2>TRADE PLAN TEST · has this stop and target paid before?</h2><div id="planv" role="status" class="big">—</div><div id="plann" class="m"></div><table><thead><tr><th>Target</th><th>Target first</th><th>Stop first</th><th>Neither in 24h</th><th>Average after costs (R)</th><th>Likely range (R)</th></tr></thead><tbody id="plan"></tbody></table><div class="m">Each of the last 180 days: enter at 00:00 UTC, exit at stop, target or after 24h. Moves are adjusted to current volatility. If one hour touches both, it counts as a stop. 1 R = what you lose at your stop. Past results reflect the trend of that period and do not predict the next trade.</div></section>
+<section><h2>WILL NORMAL NOISE HIT MY STOP?</h2><div id="hitsnow" class="m"></div><table><thead><tr><th>Stop distance</th><th>Hit within 24h</th></tr></thead><tbody id="hits"></tbody></table><div class="m">For a trade opened at 00:00 UTC, on the side you chose, from the last 180 days adjusted for current volatility.</div></section>
+<section class="wide"><h2>TRADE PLAN TEST · has this stop and target paid before?</h2><div id="planv" role="status" class="big">—</div><div id="plann" class="m"></div><div id="plannow" class="m"></div><table><thead><tr><th>Target</th><th>Target first</th><th>Stop first</th><th>Neither in 24h</th><th>Average after costs (R)</th><th>Likely range (R)</th></tr></thead><tbody id="plan"></tbody></table><div class="m">Each of the last 180 days: enter at 00:00 UTC, exit at stop, target or after 24h. Moves are adjusted to current volatility. If one hour touches both, it counts as a stop. 1 R = what you lose at your stop. Past results reflect the trend of that period and do not predict the next trade.</div></section>
 <section class="wide"><h2>MY BOOK · paper positions</h2><div id="negackwrap" style="display:none;margin:6px 0"><label style="color:#ffa028"><input type="checkbox" id="negack" style="width:auto"> <span id="negacktext">I understand this plan averaged negative R historically</span></label></div><label>Habit tag<select id="habit"><option>Planned</option><option>Revenge trade</option><option>Moved my stop</option><option>FOMO</option><option>Oversized</option><option>Boredom</option><option>No plan</option></select></label><label>Trade reason (required, at least 8 characters)<input id="reason" type="text" placeholder="Why this trade, stop and target plan"></label><button id="add" class="btn">+ Add sized position</button> <span id="why" class="r" role="status"></span><table><thead><tr><th>Position</th><th>Habit</th><th>Reason</th><th>Size USDT</th><th>Entry</th><th>Stop</th><th>Target</th><th>Live P&amp;L</th><th>R</th><th>Risk at stop</th><th></th></tr></thead><tbody id="book"></tbody></table><div id="open" class="m"></div></section>
-<section class="wide"><h2>JOURNAL · closed paper trades</h2><div class="tiles" id="stats"></div><table><thead><tr><th>Closed (UTC)</th><th>Trade</th><th>Habit</th><th>Entry</th><th>Exit</th><th>Why</th><th>Plan</th><th>Net USDT</th><th>R</th></tr></thead><tbody id="journal"></tbody></table><p><button id="csv" class="btn">Export CSV</button> <button id="wipe" class="btn">Erase journal</button></p></section>
-<section class="wide"><h2>GATE LOG · every decision, replayable</h2><div class="tiles" id="gatestats"></div><table><thead><tr><th>Time (UTC)</th><th>Trade</th><th>Verdict</th><th>Reason</th><th>Risk avoided</th></tr></thead><tbody id="gatelog"></tbody></table><p><button id="gatecsv" class="btn">Export CSV</button> <button id="gatewipe" class="btn">Erase gate log</button></p><div class="m">Each blocked trade is counted once. Loading states (market history missing, waiting for live price) are not guard decisions and are never logged or counted. Leaving a blocked trade on screen, or price ticking, does not create new rows. Risk avoided is the loss-at-stop of the blocked trade, not a measured profit.</div></section>
-<section class="wide"><h2>WEEKLY REVIEW · what the guard did</h2><div class="tiles" id="reviewstats"></div><table><thead><tr><th>Block reason</th><th>Blocks 7d</th><th>Risk avoided 7d</th></tr></thead><tbody id="review"></tbody></table><div class="m">Risk avoided is the loss-at-stop you would have risked on blocked trades, counted once per blocked trade. Blocked trades were not taken, so their outcome is unknown. This is not profit saved.</div></section>
-<section class="wide"><h2>HABIT REVIEW · what each habit cost you</h2><table><thead><tr><th>Habit</th><th>Trades</th><th>Win rate</th><th>Net USDT</th><th>Average R</th></tr></thead><tbody id="habits"></tbody></table><div class="m">Tag every trade honestly before you add it. Worst habit first, so Revenge trade and Moved my stop show their cost. Older trades with no tag count as Unknown.</div></section>
+<section class="wide"><details><summary>JOURNAL · closed paper trades</summary><div class="tiles" id="stats"></div><table><thead><tr><th>Closed (UTC)</th><th>Trade</th><th>Habit</th><th>Entry</th><th>Exit</th><th>Why</th><th>Plan</th><th>Net USDT</th><th>R</th></tr></thead><tbody id="journal"></tbody></table><p><button id="csv" class="btn">Export CSV</button> <button id="wipe" class="btn">Erase journal</button></p></details></section>
+<section class="wide"><details><summary>GATE LOG · every decision, replayable</summary><div class="tiles" id="gatestats"></div><table><thead><tr><th>Time (UTC)</th><th>Trade</th><th>Verdict</th><th>Reason</th><th>Risk avoided</th></tr></thead><tbody id="gatelog"></tbody></table><p><button id="gatecsv" class="btn">Export CSV</button> <button id="gatewipe" class="btn">Erase gate log</button></p><div class="m">Each blocked trade is counted once. Loading states (market history missing, waiting for live price) are not guard decisions and are never logged or counted. Leaving a blocked trade on screen, or price ticking, does not create new rows. Risk avoided is the loss-at-stop of the blocked trade, not a measured profit.</div></details></section>
+<section class="wide"><details><summary>WEEKLY REVIEW · what the guard did</summary><div class="tiles" id="reviewstats"></div><table><thead><tr><th>Block reason</th><th>Blocks 7d</th><th>Risk avoided 7d</th></tr></thead><tbody id="review"></tbody></table><div class="m">Risk avoided is the loss-at-stop you would have risked on blocked trades, counted once per blocked trade. Blocked trades were not taken, so their outcome is unknown. This is not profit saved.</div></details></section>
+<section class="wide"><details><summary>HABIT REVIEW · what each habit cost you</summary><table><thead><tr><th>Habit</th><th>Trades</th><th>Win rate</th><th>Net USDT</th><th>Average R</th></tr></thead><tbody id="habits"></tbody></table><div class="m">Tag every trade honestly before you add it. Worst habit first, so Revenge trade and Moved my stop show their cost. Older trades with no tag count as Unknown.</div></details></section>
 <section class="wide"><details><summary style="cursor:pointer;color:#ffa028">SELF-TESTS · shipped with this file (collapsed — tests still run on load)</summary><button id="runtests" class="btn">Run self-tests</button> <span id="testsum" class="m" role="status"></span><table><thead><tr><th>Test</th><th>Result</th><th>Detail</th></tr></thead><tbody id="testlist"></tbody></table><div class="m">Tests run in your browser, no network, no trades. They check the pure risk maths in #core with fixed numbers. If any test fails, do not trust the sizer until it is fixed.</div></details></section>
 <section><details><summary style="cursor:pointer;color:#ffa028"><span id="ftitle">LIVE FLOW</span> · untested, context only — not a signal</summary><div id="flow" class="m">Waiting for trades</div><div class="split"><i id="fb" style="width:0"></i><i id="fs" style="width:0"></i></div><div id="big"></div><table><thead><tr><th>Large trade (UTC)</th><th>Side</th><th>USDT</th></tr></thead><tbody id="tape"></tbody></table><div class="m">Who hit the market, buyers or sellers. It cannot tell who they are and has not been tested as a signal. Do not trade on this panel.</div></details></section>
 <section><details><summary style="cursor:pointer;color:#ffa028">FORCED LIQUIDATIONS · last 60 min · context only, partial data</summary><div id="liqs" class="m">Connecting</div><table><thead><tr><th>Market</th><th>Longs USDT</th><th>Shorts USDT</th></tr></thead><tbody id="liqt"></tbody></table><div class="m">Binance futures only. It publishes at most one order per coin per second, so real totals are higher. Totals include coins not listed below, so rows will not add up.</div></details></section>
-<section><h2>BOOK STRESS · open book + proposed trade, all coins move together</h2><div id="bstressnote" class="m"></div><table><thead><tr><th>Scenario</th><th>Book P&amp;L</th><th>% of account</th></tr></thead><tbody id="bstress"></tbody></table></section>
-<section><h2>LOSING STREAK · what it does to the account</h2><table><thead><tr><th>Losses in a row</th><th>Account left</th><th>Gain needed to recover</th></tr></thead><tbody id="ruin"></tbody></table></section>
-<section><h2>STRESS TEST · price move against you</h2><table><thead><tr><th>Shock</th><th>Loss USDT</th><th>% of account</th></tr></thead><tbody id="stress"></tbody></table></section>
-<section><h2 id="cardtitle">REPORT CARD · last 14 finished days</h2><table><thead><tr><th>Day (UTC)</th><th>Forecast</th><th>Actual max</th><th>Result</th></tr></thead><tbody id="card"></tbody></table></section>
-<section class="wide m">The range is the distance from the 00:00 UTC price that should hold on about 80% of days, either side. Tested 13 Dec 2026 on 2000 past days per coin: BTC 79.8%, ETH 80.0%, SOL, BNB and XRP 79.7% inside. It says nothing about direction. The stop-hit table has its own test (stop_validate.py). Funding is futures funding per 8h; prices are spot. Volatility labels (CALM/NORMAL/WILD) are relative to each coin’s own history, so a lower range can still be WILD for a usually-quiet coin. Liquidation is a rough isolated-margin estimate. Paper stops and targets are only watched while this page is open, and fill at the first price seen past the stop. Funding paid on open positions is not counted. Phase 1 hard guards: weekly loss limit 6%, monthly 10%, max open risk 4%, leverage cap 10x / 5x / 3x / 2x for ranges under 3% / 3-5% / 5-8% / 8%+, 30-min cooldown after N-1 losses, lock till 00:00 UTC after N losses, liquidation must stay outside 1.5x today's range, trade reason required. Phase 2 portfolio guards: max 3 open positions, max 70% margin use, overlap above 80% blocks, a ±10% BTC shock must not liquidate any position, a ±20% BTC shock must not lose more than 15% of the account. Shock moves use each coin's beta to BTC from the last 200 days; a missing beta is treated as 1. Phase 3 proof: self-tests ship in this file and run on load, every gate decision is logged to localStorage (last 500, each blocked trade counted once) with CSV export, weekly review shows blocks and risk avoided, habit review shows what each habit cost. Risk avoided is loss-at-stop on blocked trades, counted once, not measured profit. Limits lock for the day (UTC): they can be tightened, not loosened, and erasing today's journal or gate log is not allowed. This is a guard, not an unbreakable lock: clearing browser storage bypasses it. Not financial advice.</section>
+<section><details><summary>BOOK STRESS · open book + proposed trade, all coins move together</summary><div id="bstressnote" class="m"></div><table><thead><tr><th>Scenario</th><th>Book P&amp;L</th><th>% of account</th></tr></thead><tbody id="bstress"></tbody></table></details></section>
+<section><details><summary>LOSING STREAK · what it does to the account</summary><table><thead><tr><th>Losses in a row</th><th>Account left</th><th>Gain needed to recover</th></tr></thead><tbody id="ruin"></tbody></table></details></section>
+<section><details><summary>STRESS TEST · price move against you</summary><table><thead><tr><th>Shock</th><th>Loss USDT</th><th>% of account</th></tr></thead><tbody id="stress"></tbody></table></details></section>
+<section><details><summary id="cardtitle">REPORT CARD · last 14 finished days</summary><table><thead><tr><th>Day (UTC)</th><th>Forecast</th><th>Actual max</th><th>Result</th></tr></thead><tbody id="card"></tbody></table></details></section>
+<section class="wide"><details><summary>METHODOLOGY &amp; LIMITS · formulas, data, what this does NOT do</summary><div class="m">
+<p><b>What it does:</b> sizes a paper position from your stop so loss-at-stop (with costs) fits your risk % and remaining loss room, caps leverage by today's volatility range, and blocks trades that break daily/weekly/monthly limits, margin, overlap, shock or streak rules.</p>
+<p><b>Formulas:</b> size = min(risk budget, loss room) / (stop% + cost%), capped by account × leverage and rounded down to the exchange step. Range band = 80th percentile of past max move from 00:00 UTC, scaled by current EWMA volatility (σ). Stop-hit = share of past days whose adverse move reached your stop. Plan test replays hourly bars: stop/target/24h exit, tie inside an hour counts as stop, result in R after costs. "From now" stats enter at the current UTC hour on past days and run 24h, volatility-scaled the same way. Liquidation ≈ 100/leverage − 0.5% (rough isolated-margin estimate).</p>
+<p><b>Data:</b> public Binance spot klines/tickers (data-api.binance.vision, data-stream.binance.vision), futures funding/open-interest/liquidations (fapi/fstream). No API keys, no account connection, no orders. Your book, journal, gate log and settings stay in this browser's localStorage.</p>
+<p><b>What it does NOT do:</b> it does not predict direction, give signals, place or close real orders, or guarantee a stop fills. Paper stops/targets are only watched while this page is open and fill at the first price seen past the level — real fills can be worse (gaps, slippage). Funding on open positions is not counted. 00:00-anchored stats describe trades opened at midnight UTC; from-now stats are closer to entering now but still history, volatility-scaled, not a forecast. The limit lock can be bypassed by clearing browser storage — it is a guard against your tired self, not a lock against a determined one. Past range behaviour does not guarantee future results. Not financial advice.</p>
+<p><a href="https://github.com/sahilsingh98356203-tech/guardial-capital-guard/issues" target="_blank" rel="noopener">Give feedback / report a wrong number</a> · <a href="https://github.com/sahilsingh98356203-tech/guardial-capital-guard" target="_blank" rel="noopener">Source on GitHub</a></p>
+</div></details></section>
+<section class="wide"><details><summary>YOUR DATA · backup, restore, notifications</summary>
+<p><button id="exportdata" class="btn" type="button">Export all data (JSON)</button> <label>Import backup<input id="importdata" type="file" accept="application/json,.json"></label> <span id="datamsg" class="m" role="status"></span></p>
+<p><button id="notifybtn" class="btn" type="button">Enable browser notifications</button> <span id="notifymsg" class="m" role="status"></span></p>
+<div class="m">Export saves your paper book, journal, gate log and settings to a JSON file you control. Import replaces them after validation (today's limit lock is never imported, so a restore cannot loosen today's limits). Notifications fire for daily-limit hit, loss-streak lock and cooldown end — only while this page stays open.</div>
+</details></section>
+<section class="wide m">The range is the distance from the 00:00 UTC price that should hold on about 80% of days, either side. Tested 13 Dec 2026 on 2000 past days per coin: BTC 79.8%, ETH 80.0%, SOL, BNB and XRP 79.7% inside (newer coins use the same method, not separately back-tested). It says nothing about direction. The stop-hit table has its own test (stop_validate.py). Funding is futures funding per 8h; prices are spot. Volatility labels (CALM/NORMAL/WILD) are relative to each coin’s own history, so a lower range can still be WILD for a usually-quiet coin. Liquidation is a rough isolated-margin estimate. Paper stops and targets are only watched while this page is open, and fill at the first price seen past the stop. Funding paid on open positions is not counted. Phase 1 hard guards: weekly loss limit 6%, monthly 10%, max open risk 4%, leverage cap 10x / 5x / 3x / 2x for ranges under 3% / 3-5% / 5-8% / 8%+, 30-min cooldown after N-1 losses, lock till 00:00 UTC after N losses, liquidation must stay outside 1.5x today's range, trade reason required. Phase 2 portfolio guards: max 3 open positions, max 70% margin use, overlap above 80% blocks, a ±10% BTC shock must not liquidate any position, a ±20% BTC shock must not lose more than 15% of the account. Shock moves use each coin's beta to BTC from the last 200 days; a missing beta is treated as 1. Phase 3 proof: self-tests ship in this file and run on load, every gate decision is logged to localStorage (last 500, each blocked trade counted once) with CSV export, weekly review shows blocks and risk avoided, habit review shows what each habit cost. Risk avoided is loss-at-stop on blocked trades, counted once, not measured profit. Limits lock for the day (UTC): they can be tightened, not loosened, and erasing today's journal or gate log is not allowed. This is a guard, not an unbreakable lock: clearing browser storage bypasses it. Not financial advice.</section>
 </main>
 <script id="core">
 // Pure risk maths, kept apart so it can be tested.
@@ -189,6 +206,13 @@ function applyLimitLock(locked,proposed){
 }
 // Erasing today's journal or gate log would remove today's lock, so it is not allowed today.
 const canErase=(journal,log,today)=>!journal.some(t=>utcDay(t.closed)===today)&&!log.some(e=>!isLoadingGateReason(e.reason)&&utcDay(e.t)===today);
+// Entry/stop/target price <-> percent conversions. dir: -1 stop, +1 target.
+const stopPctFromPrice=(entry,px,side)=>entry>0&&px>0?side*(entry-px)/entry*100:NaN;
+const targetPctFromPrice=(entry,px,side)=>entry>0&&px>0?side*(px-entry)/entry*100:NaN;
+const priceAtPct=(entry,pct,side,dir)=>entry>0?entry*(1+dir*side*pct/100):NaN;
+// Backup file shape check (pure): arrays present, settings an object if present.
+const validBackup=x=>!!x&&typeof x==='object'&&Array.isArray(x.book)&&Array.isArray(x.journal)&&Array.isArray(x.gateLog)&&(x.settings===undefined||(x.settings&&typeof x.settings==='object'&&!Array.isArray(x.settings)));
+function verdictSummaryText(verdict,reasons,rows){return ['GUARDIAL Capital Guard — '+verdict,...reasons.map(r=>'- '+r),...rows.map(r=>r[0]+': '+r[1]),'Paper-only risk check. Not financial advice, no prediction.'].join('\n')}
 const afterLosses=(riskPct,k)=>Math.pow(1-riskPct/100,k);
 function flowStats(trades){
  let buy=0,sell=0;for(const t of trades)t.buy?buy+=t.usd:sell+=t.usd;
@@ -202,7 +226,7 @@ function largeCut(sizes){
 }
 </script>
 <script>
-const C=['BTC','ETH','SOL','BNB','XRP'],D={},L={},F={},OI={},T={};let sel='BTC',last=0;
+const C=['BTC','ETH','SOL','BNB','XRP','ADA','DOGE','LINK','AVAX','DOT'],D={},L={},F={},OI={},T={};let sel='BTC',last=0;
 const $=i=>document.getElementById(i),SHOWN={},html=(i,h)=>{if(SHOWN[i]!==h){SHOWN[i]=h;$(i).innerHTML=h}},
 fresh=c=>L[c]&&Date.now()-(T[c]||0)<5000,clock=t=>new Date(t).toISOString().slice(11,19),
 f=(x,d=2)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -221,7 +245,11 @@ async function load(coin){
  const at=days[days.length-1];if(done.length<200||Date.now()-k[at][6]>864e5+72e5)throw 0;
  const today=k.slice(at+1);
  const adv=side=>done.slice(-180).map(x=>{let m=0;for(let j=x.i+1;j<=x.i+24;j++)m=Math.max(m,side>0?1-k[j][3]/c[x.i]:k[j][2]/c[x.i]-1);return m*100/x.s});
- D[coin]={sig:sig[at],paths:done.slice(-180).map(x=>Array.from({length:24},(_,h)=>{const b=k[x.i+1+h];return[(b[2]/c[x.i]-1)*100/x.s,(1-b[3]/c[x.i])*100/x.s,(b[4]/c[x.i]-1)*100/x.s]})),adv:{1:adv(1),'-1':adv(-1)},day:Math.floor(Date.now()/864e5),open:c[at],band:q(done.slice(-180))*sig[at],rank:done.filter(x=>x.s<sig[at]).length/done.length,
+ const hourNow=new Date().getUTCHours();
+ const nowDays=done.filter(x=>x.i+hourNow+24<c.length&&k[x.i+hourNow+24][0]-k[x.i+hourNow][0]===864e5).slice(-180);
+ const advNow=side=>nowDays.map(x=>{const e=x.i+hourNow;let m=0;for(let j=e+1;j<=e+24;j++)m=Math.max(m,side>0?1-k[j][3]/c[e]:k[j][2]/c[e]-1);return m*100/sig[e]});
+ const pathsNow=nowDays.map(x=>{const e=x.i+hourNow;return Array.from({length:24},(_,h)=>{const b=k[e+1+h];return[(b[2]/c[e]-1)*100/sig[e],(1-b[3]/c[e])*100/sig[e],(b[4]/c[e]-1)*100/sig[e]]})});
+ D[coin]={sig:sig[at],paths:done.slice(-180).map(x=>Array.from({length:24},(_,h)=>{const b=k[x.i+1+h];return[(b[2]/c[x.i]-1)*100/x.s,(1-b[3]/c[x.i])*100/x.s,(b[4]/c[x.i]-1)*100/x.s]})),adv:{1:adv(1),'-1':adv(-1)},pathsNow,advNow:{1:advNow(1),'-1':advNow(-1)},hourNow,nNow:nowDays.length,sigNow:sig[sig.length-1],day:Math.floor(Date.now()/864e5),open:c[at],band:q(done.slice(-180))*sig[at],rank:done.filter(x=>x.s<sig[at]).length/done.length,
   path:today.map(x=>+x[4]),hi:Math.max(c[at],...today.map(x=>+x[2])),lo:Math.min(c[at],...today.map(x=>+x[3])),max:Math.max(...done.map(x=>x.m)),ret:Object.fromEntries(done.map(x=>[k[x.i][0],(c[x.i+24]/c[x.i]-1)*100])),
   card:done.map((x,n)=>n<180?null:{t:k[x.i][0]+36e5,f:q(done.slice(n-180,n))*x.s,m:x.m}).slice(-14).filter(Boolean)};
 }
@@ -233,6 +261,7 @@ function plan(d){
  html('planv',`<span class="${c}">${t}</span>`);
  html('plann',`${sel} ${side>0?'long':'short'}, stop ${f(stop)}%, ${tgt?'target '+f(tgt)+'%':'no target (exit after 24h)'}: average ${f(r.mean)} R over ${r.n} days.`+(tgt?` Ignoring time exits, you need to win ${f((stop+cost)/(stop+tgt)*100,0)}% to break even.`:''));
  const rows=[...[1,1.5,2,3].map(m=>[m+'× stop',stop*m]),...(tgt?[['Yours',tgt]]:[])];
+ if(d.pathsNow&&d.nNow>=60){const rn=planTest(d.pathsNow,side,stop,tgt,cost,d.sigNow);html('plannow',`From now (enter ${String(d.hourNow).padStart(2,'0')}:00 UTC, hold 24h, last ${d.nNow} days, volatility-scaled): average ${f(rn.mean)} R, target first ${f(rn.win,0)}%, stop first ${f(rn.loss,0)}%. The table below is the 00:00-anchored version.`)}else html('plannow','From-now stats need more hourly history than is loaded; showing 00:00-anchored stats only.');
  html('plan',rows.map(([name,x])=>{const q=planTest(d.paths,side,stop,x,cost,d.sig);return tr([name+' ('+f(x)+'%)',f(q.win,0)+'%',f(q.loss,0)+'%',f(q.open,0)+'%',f(q.mean),f(q.lo)+' to '+f(q.hi)],['','','','',q.mean<0?'r':'g','m'])}).join(''));
 }
 function render(){
@@ -253,8 +282,10 @@ function render(){
  $('card').innerHTML=d.card.slice().reverse().map(x=>tr([new Date(x.t).toISOString().slice(0,10),'±'+f(x.f)+'%',f(x.m)+'%',x.m<=x.f?'HELD':'BROKEN'],['','','',x.m<=x.f?'g':'r'])).join('');
  const sd=+$('side').value,mine=num('stop')||d.band;
  $('hits').innerHTML=[...[1,2,3,5].map(x=>['',x]),['Yours ',mine]].map(([n,x])=>{const h=stopHit(d.adv[sd],x,d.sig)*100;return tr([n+f(x,2)+'%',f(h,0)+'%'],['',h>50?'r':h>25?'a':'g'])}).join('');
+ if(d.advNow&&d.nNow>=60){const hn=stopHit(d.advNow[sd],mine,d.sigNow)*100;html('hitsnow',`From now: entering at ${String(d.hourNow).padStart(2,'0')}:00 UTC on the last ${d.nNow} days, normal noise hit your ${f(mine,2)}% stop within 24h on ${f(hn,0)}% of days (volatility-scaled). Table below is 00:00-anchored.`)}else html('hitsnow','From-now stop-hit needs more hourly history; table is 00:00-anchored.');
  plan(d);
- const price=p,acct=num('acct'),stop=num('stop')||d.band,lev=Math.min(125,Math.max(1,num('lev'))),side=+$('side').value,cost=num('cost'),rule=R[sel];
+ if(!entryManual&&p>0&&document.activeElement!==$('entry'))$('entry').value=+p.toPrecision(8);
+ const price=entryManual?(num('entry')||p):p,acct=num('acct'),stop=num('stop')||d.band,lev=Math.min(125,Math.max(1,num('lev'))),side=+$('side').value,cost=num('cost'),rule=R[sel];
  ready=null;
  const openRisk=book.reduce((a,x)=>a+x.risk,0);
  const dailyRoom=Math.max(0,acct*num('limit')/100-lostToday()-openRisk),weeklyRoom=Math.max(0,acct*num('wlimit')/100-lostWeek()-openRisk),monthlyRoom=Math.max(0,acct*num('mlimit')/100-lostMonth()-openRisk),maxOpenRoom=Math.max(0,acct*num('maxopen')/100-openRisk),room=Math.min(dailyRoom,weeklyRoom,monthlyRoom,maxOpenRoom);
@@ -310,13 +341,17 @@ function render(){
  $('negackwrap').style.display=negPlan?'':'none';$('negacktext').textContent='I understand this plan averaged '+f(mineT.mean)+' R historically (negative expectancy) and I still want to add it';
  gate(block?[block]:[],caution);
  logGate({t:Date.now(),coin:sel,side,verdict:block?'NO NEW TRADE':caution.length?'CAUTION':'INSIDE YOUR LIMITS',reason:block||caution[0]||'',risk:block&&!z.error?(z.risk||0):0,price:p,band:d.band,lev,riskPct:num('risk'),stop});
+ const tgt0=num('target');
+ if(price>0&&document.activeElement!==$('stoppx'))$('stoppx').value=+priceAtPct(price,stop,side,-1).toPrecision(8);
+ if(price>0&&document.activeElement!==$('targetpx'))$('targetpx').value=tgt0?+priceAtPct(price,tgt0,side,1).toPrecision(8):'';
+ $('entrynote').textContent=price>0?(entryManual?'Entry is manual ('+px(price)+'); live is '+px(p)+'. Sizing and verdict use your entry.':'Entry follows live price ('+px(price)+'). Type an entry to plan a limit entry.'):'' ;
  $('warn').textContent=block||(liqDist==='block'||liqDist==='caution'?'Liquidation sits inside 2x today\'s normal range. Lower leverage.':'');
  if(z.error){$('size').innerHTML=tr([z.error,'']);$('stress').textContent='';return}
  const {n,margin}=z;if(!block)ready={coin:sel,side,n,lev,risk:z.risk,qty:z.qty,cost,entry:price,stop:price*(1-side*stop/100),target:num('target')?price*(1+side*num('target')/100):0};
- $('size').innerHTML=[['Position size',f(n)+' USDT'],['Coins (exchange step)',f(z.qty,5)+' '+sel],['Margin used',f(margin)+' USDT'],['Stop price',px(price*(1-side*stop/100))],['Loss at stop with costs',f(z.risk)+' USDT'],['Max leverage today',cap+'x (range ±'+f(d.band)+'%)'],['Daily loss room left',f(dailyRoom)+' USDT'],['Weekly loss room left',f(weeklyRoom)+' USDT'],['Monthly loss room left',f(monthlyRoom)+' USDT'],['Max open risk room left',f(maxOpenRoom)+' USDT'],['Margin use after this trade',f(hypMarginPct,1)+'% ('+f(hypMargin)+' USDT)'],['Overlap after this trade',Number.isFinite(hypOverlap)?f(hypOverlap*100,0)+'%':'—'],['Worst BTC shock loss after this trade (±20%)',Number.isFinite(hypCrash)?f(hypCrash)+' USDT'+(crashCapped?' (capped at margin — liquidated)':''):'—'],['Rough liquidation price',liqd===null?'none (spot)':px(price*(1-side*liqd/100))]].map(r=>tr(r)).join('');
+ $('size').innerHTML=[['Entry price used',px(price)+(entryManual?' (manual)':' (live)')],['Position size',f(n)+' USDT'],['Coins (exchange step)',f(z.qty,5)+' '+sel],['Margin used',f(margin)+' USDT'],['Stop price',px(price*(1-side*stop/100))],['Loss at stop with costs',f(z.risk)+' USDT'],['Max leverage today',cap+'x (range ±'+f(d.band)+'%)'],['Daily loss room left',f(dailyRoom)+' USDT'],['Weekly loss room left',f(weeklyRoom)+' USDT'],['Monthly loss room left',f(monthlyRoom)+' USDT'],['Max open risk room left',f(maxOpenRoom)+' USDT'],['Margin use after this trade',f(hypMarginPct,1)+'% ('+f(hypMargin)+' USDT)'],['Overlap after this trade',Number.isFinite(hypOverlap)?f(hypOverlap*100,0)+'%':'—'],['Worst BTC shock loss after this trade (±20%)',Number.isFinite(hypCrash)?f(hypCrash)+' USDT'+(crashCapped?' (capped at margin — liquidated)':''):'—'],['Rough liquidation price',liqd===null?'none (spot)':px(price*(1-side*liqd/100))]].map(r=>tr(r)).join('');
  $('stress').innerHTML=[['Today’s range',d.band],['−5% shock',5],['−10% shock',10],['−20% shock',20],['Worst day in data',d.max]].map(([name,s])=>{const hit=liqd!==null&&s>=liqd,loss=hit?margin:n*s/100;return tr([name.replace('−','')+' ('+f(s,1)+'%)',f(loss)+(hit?' LIQUIDATED (capped at margin)':''),f(acct?loss/acct*100:0,1)+'%'],['',hit?'r':''])}).join('');
 }
-let ready=null,proposed=null,negPlan=false,ackKey='',book=[],journal=[],bad=false;const R={};
+let ready=null,proposed=null,negPlan=false,ackKey='',book=[],journal=[],bad=false,entryManual=false;const R={};
 const good=p=>C.includes(p.coin)&&p.n>0&&p.lev>=1&&p.risk>=0&&Math.abs(p.side)===1&&p.qty>0&&p.entry>0&&p.stop>=0&&p.cost>=0;
 function read(key,check){try{const x=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(x)||!x.every(check))throw 0;return x}catch{bad=true;return[]}}
 book=read('gd_book2',good);journal=read('gd_journal',t=>good(t)&&Number.isFinite(t.net)&&Number.isFinite(t.r)&&t.closed>0);
@@ -429,6 +464,13 @@ function runTests(){
   check('presets Safe is tighter than Normal',PRESETS.safe.limit<PRESETS.normal.limit&&PRESETS.safe.risk<PRESETS.normal.risk&&PRESETS.safe.maxpos<PRESETS.normal.maxpos,'safe tighter');
   check('limit lock clamps loosening, allows tightening',applyLimitLock({limit:3,lost:10},{limit:5,lost:0}).values.limit===3&&applyLimitLock({limit:3,lost:10},{limit:2,lost:20}).values.limit===2&&applyLimitLock({limit:3,lost:10},{limit:5,lost:0}).values.lost===10,'tighten only');
   check('erase locked when today has trades or blocks',!canErase([{closed:now}],[],today)&&!canErase([],[{t:now}],today)&&canErase([{closed:now-864e5}],[{t:now-864e5}],today),'today locked');
+  check('stopPctFromPrice long/short',Math.abs(stopPctFromPrice(100,98,1)-2)<1e-9&&Math.abs(stopPctFromPrice(100,102,-1)-2)<1e-9,'2% both sides');
+  check('targetPctFromPrice long/short',Math.abs(targetPctFromPrice(100,104,1)-4)<1e-9&&Math.abs(targetPctFromPrice(100,96,-1)-4)<1e-9,'4% both sides');
+  check('priceAtPct round-trips stop %',Math.abs(stopPctFromPrice(250,priceAtPct(250,3,1,-1),1)-3)<1e-9&&Math.abs(targetPctFromPrice(250,priceAtPct(250,3,-1,1),-1)-3)<1e-9,'round trip 3%');
+  check('validBackup accepts shape, rejects junk',validBackup({book:[],journal:[],gateLog:[],settings:{}})&&!validBackup({book:{}})&&!validBackup(null)&&!validBackup({book:[],journal:[],gateLog:[],settings:[]}),'shape only');
+  check('verdictSummaryText contains verdict and disclaimer',verdictSummaryText('NO NEW TRADE',['Leverage too high'],[['Position size','100 USDT']]).includes('NO NEW TRADE')&&verdictSummaryText('CAUTION',[],[]).includes('Not financial advice'),'plain text');
+  const pn=planTest([[[5,1,4]],[[1,5,-4]]],1,2,4,0,1);
+  check('planTest from-now style paths win/loss',pn.win===50&&pn.loss===50,'1 win 1 loss');
  }catch(e){T.push({name:'runner did not throw',ok:false,detail:String(e&&e.message||e)})}
  const passed=T.filter(x=>x.ok).length;
  html('testsum',passed+' / '+T.length+' passed');
@@ -442,6 +484,10 @@ const saveSettings=()=>{try{localStorage.setItem('gd_set',JSON.stringify({day:ut
 initLimitLock();updatePresetSummary();updateEraseButtons();
 document.addEventListener('input',e=>{
  const id=e.target&&e.target.id;
+ if(id==='entry')entryManual=true;
+ if(id==='stoppx'||id==='targetpx'){const en=num('entry')||(fresh(sel)?L[sel]:0),sd=+$('side').value;
+  if(id==='stoppx'){const v=stopPctFromPrice(en,+e.target.value,sd);if(Number.isFinite(v)&&v>0)$('stop').value=+v.toFixed(3)}
+  else{const v=targetPctFromPrice(en,+e.target.value,sd);if(Number.isFinite(v)&&v>0)$('target').value=+v.toFixed(3)}}
  if(id==='preset')applyPreset();
  else if(Object.keys(PRESETS.normal).includes(id)&&$('preset').value!=='custom'){$('preset').value='custom';updatePresetSummary()}
  saveSettings();render();renderBook();
@@ -518,7 +564,8 @@ $('gatewipe').onclick=()=>{if(!canErase(journal,gateLog,utcDay(Date.now()))){ale
 $('runtests').onclick=()=>runTests();
 async function rules(){try{const q=encodeURIComponent(JSON.stringify(C.map(c=>c+'USDT')));for(const x of(await get('https://data-api.binance.vision/api/v3/exchangeInfo?symbols='+q)).symbols){const g=t=>x.filters.find(y=>y.filterType===t);R[x.symbol.replace('USDT','')]={step:+g('LOT_SIZE').stepSize,min:+(g('NOTIONAL')||g('MIN_NOTIONAL')||{}).minNotional||0}}}catch{setTimeout(rules,1e4)}}
 rules();setInterval(()=>{if(utcDay(Date.now())!==lostDay){lostDay=utcDay(Date.now());$('lost').value=0;limitLock=null;initLimitLock();lastGateKey=''}watchStops();if(!D[sel])ready=null;renderBook();renderJournal();renderReview();renderHabits();updateEraseButtons();renderFlow();renderLiqs()},1000);
-$('watch').onclick=e=>{const b=e.target.closest('tr')?.querySelector('[data-c]');if(b){sel=b.dataset.c;ready=null;redraw();renderFlow()}};
+$('watch').onclick=e=>{const b=e.target.closest('tr')?.querySelector('[data-c]');if(b){sel=b.dataset.c;ready=null;entryManual=false;redraw();renderFlow()}};
+$('uselive').onclick=()=>{entryManual=false;render();renderBook()};
 const FL=Object.fromEntries(C.map(c=>[c,{min:[],big:[],sizes:[],since:0}]));
 function connect(){
  const ws=new WebSocket('wss://data-stream.binance.vision/stream?streams='+C.flatMap(c=>[c.toLowerCase()+'usdt@miniTicker',c.toLowerCase()+'usdt@aggTrade']).join('/'));
@@ -539,6 +586,40 @@ let busy=false;
 async function refresh(){if(busy)return;busy=true;for(const c of C){try{await load(c)}catch{if(D[c]&&D[c].day!==Math.floor(Date.now()/864e5))delete D[c]}render()}busy=false}
 async function funding(){for(const c of C){try{F[c]=+(await get(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${c}USDT`)).lastFundingRate*100}catch{delete F[c]}
  try{const h=await get(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${c}USDT&period=1h&limit=25`);OI[c]=(h[h.length-1].sumOpenInterest/h[0].sumOpenInterest-1)*100}catch{delete OI[c]}}}
+try{if(!localStorage.getItem('gd_hint'))$('hint').style.display='flex'}catch{}
+$('hintx').onclick=()=>{$('hint').style.display='none';try{localStorage.setItem('gd_hint','1')}catch{}};
+$('copysum').onclick=async()=>{const rows=[...document.querySelectorAll('#size tr')].map(tr=>[...tr.children].map(td=>td.textContent)).filter(r=>r.length>=2);
+ const txt=verdictSummaryText($('verdict').textContent,[...document.querySelectorAll('#reasons li')].map(li=>li.textContent),rows);
+ try{await navigator.clipboard.writeText(txt);$('copymsg').textContent='Copied.'}catch{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');$('copymsg').textContent='Copied.'}catch{$('copymsg').textContent='Copy failed — select the verdict text manually.'}ta.remove()}};
+$('exportdata').onclick=()=>{const data={app:'guardial-capital-guard',version:1,exported:new Date().toISOString(),book,journal,gateLog,settings:Object.fromEntries(KEEP.map(k=>[k,$(k).value]))};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='guardial_backup.json';a.click();$('datamsg').textContent='Exported '+journal.length+' journal trades, '+gateLog.length+' gate decisions.'};
+$('importdata').onchange=async e=>{const file=e.target.files&&e.target.files[0];if(!file)return;
+ try{const x=JSON.parse(await file.text());
+  if(!validBackup(x))throw new Error('not a GUARDIAL backup');
+  if(!x.book.every(good)||!x.journal.every(t=>good(t)&&Number.isFinite(t.net)&&Number.isFinite(t.r)&&t.closed>0)||!x.gateLog.every(goodGate))throw new Error('backup rows failed validation');
+  if(!confirm('Replace current book, journal, gate log and settings with this backup?'))return;
+  book=x.book;journal=x.journal;gateLog=dedupeGateLog(x.gateLog);lastGateKey=gateLog.length?gateLogKey(gateLog[gateLog.length-1]):'';
+  if(x.settings)for(const k of KEEP)if(typeof x.settings[k]==='string')$(k).value=x.settings[k];
+  save();saveGateLog();enforceLimitLock();saveSettings();redraw();
+  $('datamsg').textContent='Imported '+journal.length+' journal trades, '+gateLog.length+' gate decisions. Today\'s limit lock unchanged.';
+ }catch(err){$('datamsg').textContent='Import failed: '+(err&&err.message||err)+'. Nothing changed.'}
+ e.target.value='';};
+let notifyOn=false;try{notifyOn=localStorage.getItem('gd_notify')==='1'}catch{}
+const notify=(t,b)=>{if(notifyOn&&'Notification'in window&&Notification.permission==='granted'){try{new Notification(t,{body:b})}catch{}}};
+function notifyMsg(){$('notifymsg').textContent=!('Notification'in window)?'This browser does not support notifications.':Notification.permission==='denied'?'Notifications are blocked in browser settings.':notifyOn&&Notification.permission==='granted'?'On — daily limit, streak lock and cooldown end, while this page is open.':'Off.'}
+$('notifybtn').onclick=async()=>{if(!('Notification'in window)){notifyMsg();return}
+ if(notifyOn&&Notification.permission==='granted'){notifyOn=false;try{localStorage.setItem('gd_notify','0')}catch{}}
+ else{const perm=await Notification.requestPermission();notifyOn=perm==='granted';try{localStorage.setItem('gd_notify',notifyOn?'1':'0')}catch{}if(notifyOn)notify('GUARDIAL notifications on','Daily limit, streak lock and cooldown end — while this page is open.')}
+ notifyMsg()};
+notifyMsg();
+let prevDailyHit=false,prevStreakLock=false,prevCool=0;
+setInterval(()=>{const acct=num('acct'),st=journalStats(journal,utcDay(Date.now())),maxStreak=Math.max(1,num('streak'));
+ const dailyHit=acct>0&&num('limit')>0&&lostToday()>=acct*num('limit')/100;
+ const streakLock=st.streak>=maxStreak,cool=cooldownLeftMs(st.streak,maxStreak,st.lastLossAt,Date.now());
+ if(dailyHit&&!prevDailyHit)notify('GUARDIAL: daily loss limit hit','No new trades today. The guard is doing its job.');
+ if(streakLock&&!prevStreakLock)notify('GUARDIAL: locked for today',st.streak+' losses in a row. Stop until 00:00 UTC.');
+ if(prevCool>0&&prevCool!==Infinity&&cool===0&&!streakLock)notify('GUARDIAL: cooldown ended','You may trade again — check the verdict first.');
+ prevDailyHit=dailyHit;prevStreakLock=streakLock;prevCool=cool},5000);
 connect();connectLiqs();renderJournal();renderGateLog();renderReview();renderHabits();updateEraseButtons();runTests();refresh();funding();setInterval(render,1000);setInterval(funding,6e4);setInterval(refresh,6e5);
 setInterval(()=>{if(C.some(c=>D[c]&&D[c].day!==Math.floor(Date.now()/864e5))){for(const c of C)delete D[c];refresh()}},3e4);
 </script></body></html>

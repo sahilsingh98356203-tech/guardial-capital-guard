@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GUARDIAL — Capital Protection Tools</title>
 <meta name="description" content="Paper-only crypto risk-management tools: Capital Guard and Risk Terminal. No live orders, no API keys, no price prediction.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="GUARDIAL — Capital Protection Tools">
+<meta property="og:description" content="A trading tool that can say NO. Paper-only position sizing, daily loss limits, stop-hit checks and a gate log. No live orders, no API keys, no price prediction.">
+<meta property="og:url" content="https://sahilsingh98356203-tech.github.io/guardial-capital-guard/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="GUARDIAL — Capital Protection Tools">
+<meta name="twitter:description" content="A trading tool that can say NO. Paper-only risk gate, sizing and daily limits. No live orders, no API keys, no price prediction.">
 <style>
   :root{color-scheme:dark;--bg:#0b0f14;--card:#121922;--text:#e8eef5;--muted:#9fb0c1;--accent:#35d0a5;--border:#243242}
   *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
@@ -15,6 +22,12 @@
   a.card:hover{border-color:var(--accent)} h2{margin:0 0 8px;font-size:22px} p{color:var(--muted);line-height:1.55}
   .tag{display:inline-block;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:3px 10px;font-size:12px;margin-bottom:14px}
   footer{margin-top:36px;color:var(--muted);font-size:14px;line-height:1.6;border-top:1px solid var(--border);padding-top:20px}
+  .links{margin-top:26px;display:flex;gap:12px;flex-wrap:wrap}
+  .links a{color:var(--accent);border:1px solid var(--border);border-radius:999px;padding:9px 16px;text-decoration:none;font-size:14px}
+  .links a:hover{border-color:var(--accent)}
+  .how{margin-top:34px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+  .how div{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;color:var(--muted);line-height:1.5;font-size:14px}
+  .how b{color:var(--text);display:block;margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -32,6 +45,15 @@
       <h2>Risk Terminal</h2>
       <p>Today's range, position sizer, stop-hit table, paper book, correlated book stress and 14-day report card.</p>
     </a>
+  </div>
+  <div class="how">
+    <div><b>1 · Set your limits</b>Account size, daily loss limit, max risk per trade.</div>
+    <div><b>2 · Enter the trade</b>Coin, entry, stop and target. GUARDIAL sizes it from your stop.</div>
+    <div><b>3 · Obey the verdict</b>Inside limits, caution, or NO NEW TRADE — with the reasons shown.</div>
+  </div>
+  <div class="links">
+    <a href="https://github.com/sahilsingh98356203-tech/guardial-capital-guard/issues">Give feedback</a>
+    <a href="https://github.com/sahilsingh98356203-tech/guardial-capital-guard">View code on GitHub</a>
   </div>
   <footer>
     Educational / research use only. Not financial advice. No live trading, no exchange API keys, no account connection.

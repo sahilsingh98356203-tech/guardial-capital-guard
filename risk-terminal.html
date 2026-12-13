@@ -1,28 +1,38 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GUARDIAL Risk Terminal</title><style>
+<title>GUARDIAL Risk Terminal</title><meta name="description" content="Today's range, position sizer, stop-hit table and guard verdict. Paper-only. No live orders, no API keys, no price prediction."><meta property="og:type" content="website"><meta property="og:title" content="GUARDIAL Risk Terminal"><meta property="og:description" content="Range, sizing and stop-hit checks with a guard verdict that blocks oversized trades. Paper-only, no live orders, no API keys."><meta property="og:url" content="https://sahilsingh98356203-tech.github.io/guardial-capital-guard/risk-terminal.html"><meta name="twitter:card" content="summary"><style>
 *{box-sizing:border-box}body{margin:0;background:#000;color:#e8e8e8;font:13px ui-monospace,Menlo,monospace}
 header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 12px;background:#ffa028;color:#000;font-weight:700}
-main{display:grid;gap:6px;padding:6px;grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+main{display:grid;gap:6px;padding:6px;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
 section{border:1px solid #333;padding:10px;min-width:0;overflow-x:auto}.wide{grid-column:1/-1}
 h2{margin:0 0 8px;font-size:12px;color:#ffa028}table{width:100%;border-collapse:collapse}td,th{text-align:right;padding:4px 6px;border-bottom:1px solid #1d1d1d;white-space:nowrap}td:first-child,th:first-child{text-align:left}th{color:#888;font-weight:400}
 tbody#watch tr{cursor:pointer}tr.sel{background:#3a2703;outline:2px solid #ffa028}tr.sel td:first-child{color:#ffa028;font-weight:700}#verdict{font-size:20px;font-weight:700;margin:4px 0}#vreasons{margin:4px 0;padding-left:18px}button:disabled{opacity:.4;cursor:not-allowed}a{color:#ffa028}button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0}
 .big{font-size:30px;font-weight:700}.g{color:#3ddc84}.r{color:#ff5a5a}.a{color:#ffa028}.m{color:#888}
-input,select{width:110px;background:#111;color:#ffa028;border:1px solid #444;padding:4px;font:inherit}label{display:inline-block;margin:0 10px 8px 0;color:#888}label *{display:block}
+input,select{width:118px;max-width:100%;background:#111;color:#ffa028;border:1px solid #444;padding:6px;font:inherit}label{display:inline-block;margin:0 10px 8px 0;color:#888}label *{display:block;margin-top:2px}:focus-visible{outline:2px solid #ffa028;outline-offset:2px}details>summary{cursor:pointer;color:#ffa028;font-size:12px;padding:2px 0}details{border:1px solid #333;padding:10px;min-width:0;overflow-x:auto}.btn{border:1px solid #ffa028;padding:6px 10px;color:#ffa028}.btn[aria-pressed=true]{background:#ffa028;color:#000;font-weight:700}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}.boardwrap{max-height:264px;overflow:auto}@media(max-width:480px){.big{font-size:24px}#verdict{font-size:17px}input,select{width:104px}td,th{padding:4px 4px}header{font-size:12px}}
 #bar{height:10px;background:#222;margin:6px 0}#fill{height:100%;width:0;background:#3ddc84}svg{width:100%;height:180px}#warn{font-weight:700;min-height:1.4em}
 </style></head><body>
-<header><span>GUARDIAL · RISK TERMINAL · paper-only, no live orders</span><span><a href="capital-guard.html" style="color:#000">Open Capital Guard →</a></span><span id="status">CONNECTING</span><span id="clock"></span></header>
+<header><span>GUARDIAL · RISK TERMINAL · paper-only, no live orders</span><span><a href="capital-guard.html" style="color:#000">Capital Guard</a> · <a href="https://github.com/sahilsingh98356203-tech/guardial-capital-guard/issues" style="color:#000">Feedback</a> · <a href="https://github.com/sahilsingh98356203-tech/guardial-capital-guard" style="color:#000">GitHub</a></span><span id="status">CONNECTING</span><span id="clock"></span></header>
 <main>
-<section class="wide"><h2>RISK BOARD · select a coin</h2><table><thead><tr><th>Coin</th><th>Price</th><th>Since 00:00</th><th>Range from 00:00 UTC</th><th>Range used</th><th>Volatility (vs own history)</th><th>Funding / 8h</th></tr></thead><tbody id="watch"></tbody></table></section>
+<section class="wide"><h2>RISK BOARD · select a coin</h2><div class="boardwrap"><table><thead><tr><th>Coin</th><th>Price</th><th>Since 00:00</th><th>Range from 00:00 UTC</th><th>Range used</th><th>Volatility (vs own history)</th><th>Funding / 8h</th></tr></thead><tbody id="watch"></tbody></table></div></section>
 <section><h2 id="title">TODAY'S RANGE</h2><div class="big a" id="band">—</div><div id="levels"></div><div id="bar"><div id="fill"></div></div><div id="used" class="m"></div><svg id="chart" viewBox="0 0 240 100" preserveAspectRatio="none" role="img" aria-label="Price today against range"></svg></section>
 <section><h2>POSITION SIZER</h2><div id="verdict" role="status">CHECKING…</div><ul id="vreasons"></ul><div id="capmsg" class="a" role="status"></div>
-<label>Account USDT<input id="acct" type="number" min="0" value="1000"></label><label>Risk per trade %<input id="risk" type="number" min="0" step="0.25" value="1"></label><label>Stop %<input id="stop" type="number" min="0" step="0.1" placeholder="range"></label><label>Leverage<input id="lev" type="number" min="1" max="125" value="1"></label><label>Cost % (fees + slippage)<input id="cost" type="number" min="0" step="0.01" value="0.12"></label><label>Daily loss limit %<input id="limit" type="number" min="0" step="0.5" value="3"></label><label>Lost today USDT<input id="lost" type="number" min="0" value="0"></label><label>Side<select id="side"><option value="1">Long</option><option value="-1">Short</option></select></label>
-<table><tbody id="size"></tbody></table><div id="warn" class="r" role="status"></div></section>
+<div class="row" role="group" aria-label="Risk presets"><span class="m">Preset</span><button type="button" class="btn" id="preset-safe" aria-pressed="false">Safe</button><button type="button" class="btn" id="preset-normal" aria-pressed="false">Normal</button><button type="button" class="btn" id="preset-custom" aria-pressed="true">Custom</button><span class="m">Safe 0.5% risk · 1x · 2% daily &nbsp; Normal 1% · 3x · 3% daily</span></div>
+<label for="acct">Account USDT<input id="acct" type="number" min="0" value="1000"></label><label for="risk">Risk per trade %<input id="risk" type="number" min="0" step="0.25" value="1"></label><label for="side">Side<select id="side"><option value="1">Long</option><option value="-1">Short</option></select></label><label for="entry">Entry price<input id="entry" type="number" min="0" step="any" placeholder="live"></label><button type="button" class="btn" id="uselive">Use live</button><label for="stop">Stop %<input id="stop" type="number" min="0" step="0.1" placeholder="range"></label><label for="stoppx">Stop price<input id="stoppx" type="number" min="0" step="any"></label><label for="target">Target %<input id="target" type="number" min="0" step="0.1" placeholder="2× stop"></label><label for="targetpx">Target price<input id="targetpx" type="number" min="0" step="any"></label><label for="lev">Leverage<input id="lev" type="number" min="1" max="125" value="1"></label><label for="cost">Cost % (fees + slippage)<input id="cost" type="number" min="0" step="0.01" value="0.12"></label><label for="limit">Daily loss limit %<input id="limit" type="number" min="0" step="0.5" value="3"></label><label for="lost">Lost today USDT<input id="lost" type="number" min="0" value="0"></label>
+<div class="m">Entry follows the live price until you edit it. Stop/target % and prices stay in sync. Settings are saved in this browser.</div>
+<table><tbody id="size"></tbody></table><div id="warn" class="r" role="status"></div><div class="row"><button type="button" class="btn" id="copy">Copy sizing summary</button><span id="copied" class="g" role="status"></span></div></section>
 <section><h2>WILL NORMAL NOISE HIT MY STOP?</h2><table><thead><tr><th>Stop distance</th><th>Hit within 24h</th></tr></thead><tbody id="hits"></tbody></table><div class="m">For a trade opened at 00:00 UTC, on the side you chose, from the last 180 days adjusted for current volatility.</div></section>
-<section class="wide"><h2>MY BOOK · paper positions</h2><button id="add" style="border:1px solid #ffa028;padding:5px 10px">+ Add sized position</button> <span id="why" class="r" role="status"></span><table><thead><tr><th>Position</th><th>Size USDT</th><th>Risk at stop</th><th></th></tr></thead><tbody id="book"></tbody></table><div id="open"></div></section>
-<section><h2>BOOK STRESS · all coins move together</h2><table><thead><tr><th>Scenario</th><th>Book P&amp;L</th><th>% of account</th></tr></thead><tbody id="bstress"></tbody></table></section>
-<section><h2>STRESS TEST · price move against you</h2><table><thead><tr><th>Shock</th><th>Loss USDT</th><th>% of account</th></tr></thead><tbody id="stress"></tbody></table></section>
-<section><h2 id="cardtitle">REPORT CARD · last 14 finished days</h2><table><thead><tr><th>Day (UTC)</th><th>Forecast</th><th>Actual max</th><th>Result</th></tr></thead><tbody id="card"></tbody></table></section>
-<section class="wide m">The range is the distance from the 00:00 UTC price that should hold on about 80% of days, either side. Tested 13 Dec 2026 on 2000 past days per coin: BTC 79.8%, ETH 80.0%, SOL, BNB and XRP 79.7% inside. It says nothing about direction. The stop-hit table has its own test (stop_validate.py). Funding is futures funding per 8h; prices are spot. Volatility labels (CALM/NORMAL/WILD) are relative to each coin’s own history. Paper-only: no live orders, no API keys. For daily/weekly limits, habit tags and a full gate, use <a href="capital-guard.html">Capital Guard</a>. Liquidation is a rough isolated-margin estimate. Not financial advice.</section>
+<section class="wide"><h2>MY BOOK · paper positions</h2><button id="add" style="border:1px solid #ffa028;padding:5px 10px">+ Add sized position</button> <span id="why" class="r" role="status"></span><table><thead><tr><th>Position</th><th>Entry</th><th>Stop</th><th>Target</th><th>Size USDT</th><th>Risk at stop</th><th>Live P&amp;L</th><th>Distance to stop</th><th></th></tr></thead><tbody id="book"></tbody></table><div id="open"></div></section>
+<details><summary>BOOK STRESS · all coins move together</summary><table><thead><tr><th>Scenario</th><th>Book P&amp;L</th><th>% of account</th></tr></thead><tbody id="bstress"></tbody></table></details>
+<details><summary>STRESS TEST · price move against you</summary><table><thead><tr><th>Shock</th><th>Loss USDT</th><th>% of account</th></tr></thead><tbody id="stress"></tbody></table></details>
+<details><summary id="cardtitle">REPORT CARD · last 14 finished days</summary><table><thead><tr><th>Day (UTC)</th><th>Forecast</th><th>Actual max</th><th>Result</th></tr></thead><tbody id="card"></tbody></table></details>
+<details class="wide"><summary>METHODOLOGY, FORMULAS &amp; LIMITS</summary><div class="m">
+<p><b>What this is:</b> a fast paper-only sizing calculator with a guard verdict. It does not predict direction and places no orders. For daily/weekly limits, habit tags and the full gate, use <a href="capital-guard.html">Capital Guard</a>.</p>
+<p><b>Range:</b> distance from the 00:00 UTC price that held on about 80% of past days, either side, scaled by current volatility (EWMA of hourly returns). Tested 13 Dec 2026 on 2000 past days for BTC (79.8% inside), ETH (80.0%), SOL/BNB/XRP (79.7%). DOGE, ADA, LINK, AVAX and DOT use the same method but were not part of that 2000-day test — treat their bands as less proven.</p>
+<p><b>Sizing:</b> size = min(risk budget, daily loss room) ÷ (stop % + cost %), capped at account × leverage and rounded down to the exchange lot step. Loss at stop includes your cost %. <b>Reward:risk</b> = (target % − cost %) ÷ (stop % + cost %). <b>Break-even win rate</b> = (stop % + cost %) ÷ (stop % + target %). No expectancy is shown: the loaded history records worst adverse moves, not target-first sequences, so an expectancy number here would be invented.</p>
+<p><b>Stop-hit table:</b> share of the last 180 days, volatility-adjusted, where a trade opened at 00:00 UTC on your side moved against you by at least the stop distance within 24h. It is anchored to 00:00 UTC entry, not to entering now.</p>
+<p><b>Guard caps:</b> leverage above 5x, risk above 2%, position above 100% of account, or a 10% adverse move liquidating you / losing over 5% of account all block. Liquidation is a rough isolated-margin estimate (100/leverage − 0.5%).</p>
+<p><b>Data:</b> public Binance spot klines/prices and futures funding (per 8h); prices are spot, funding is futures. Volatility labels (CALM/NORMAL/WILD) are relative to each coin’s own history. Paper book and settings stay in this browser’s local storage. Stops can be skipped in a crash; paper P&amp;L is not a fill guarantee. Not financial advice.</p>
+<p><a href="https://github.com/sahilsingh98356203-tech/guardial-capital-guard/issues">Give feedback</a> · <a href="https://github.com/sahilsingh98356203-tech/guardial-capital-guard">GitHub repo</a> · <a href="capital-guard.html">Capital Guard</a></p>
+</div></details>
 </main>
 <script id="core">
 // Pure risk maths, kept apart so it can be tested.
@@ -47,6 +57,13 @@ function guardVerdict({lev,riskPct,n,acct,liqd}){
  else if(acct>0&&loss10>acct*5/100)blocks.push('A 10% move against you would lose '+loss10.toFixed(2)+' USDT ('+(loss10/acct*100).toFixed(1)+'% of the account), above the 5% shock cap. Lower size.');
  return{blocks,cautions};
 }
+// Net plan maths after costs. No expectancy: history here has no target-first sequence.
+function planStats(stop,target,cost){
+ if(!(stop>0&&target>0&&cost>=0))return null;
+ return{rr:Math.max(0,target-cost)/(stop+cost),be:(stop+cost)/(stop+target)*100,gainPct:target-cost};
+}
+const priceAtPct=(entry,side,pct,dir)=>entry*(1+dir*side*pct/100); // dir -1 stop, +1 target
+const pctAtPrice=(entry,side,price,dir)=>dir*side*(price/entry-1)*100;
 // moves: % change per coin. Loss is capped at the margin once liquidation is reached.
 function bookPnl(book,moves){
  return book.reduce((sum,p)=>{const m=moves[p.coin];if(m===undefined)return NaN;const liq=liqPct(p.lev,p.side),against=-p.side*m;return sum+(liq!==null&&against>=liq?-p.n/p.lev:p.side*p.n*m/100)},0);
@@ -63,7 +80,7 @@ function overlap(book,ret){
 }
 </script>
 <script>
-const C=['BTC','ETH','SOL','BNB','XRP'],D={},L={},F={};let sel='BTC',last=0;
+const C=['BTC','ETH','SOL','BNB','XRP','DOGE','ADA','LINK','AVAX','DOT'],D={},L={},F={};let sel='BTC',last=0,entryEdited=false,preset='custom',lastSummary='';
 const $=i=>document.getElementById(i),f=(x,d=2)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const px=x=>f(x,x<10?4:2),num=i=>Math.max(0,+$(i).value||0);
 const tr=(cells,cls)=>`<tr>${cells.map((c,i)=>`<td class="${cls&&cls[i]||''}">${c}</td>`).join('')}</tr>`;
@@ -93,7 +110,7 @@ function render(){
   const ch=p?(p/d.open-1)*100:null,u=used(d,p),g=regime(d.rank);
   return tr([name,p?px(p):'—',ch===null?'—':f(ch)+'%','±'+f(d.band)+'%',f(u,0)+'%',g[0],F[c]===undefined?'—':f(F[c],4)+'%'],['','',ch<0?'r':'g','a',u>=100?'r':u>70?'a':'g',g[1]]).replace('<tr>',c===sel?'<tr class="sel">':'<tr>')}).join('');
  const d=D[sel];$('title').textContent=sel+' · TODAY’S RANGE (from 00:00 UTC)';$('cardtitle').textContent=sel+' · REPORT CARD · last 14 finished days';
- if(!d){$('band').textContent='—';for(const i of['hits','levels','used','chart','size','stress','card','warn','capmsg'])$(i).textContent='';$('verdict').textContent='NO NEW TRADE · '+sel;$('verdict').style.color='#ff5a5a';$('vreasons').innerHTML='<li>Market history for '+sel+' is not loaded yet.</li>';$('fill').style.width=0;return}
+ if(!d){$('band').textContent='—';for(const i of['hits','levels','used','chart','size','stress','card','warn','capmsg'])$(i).textContent='';$('verdict').textContent='NO NEW TRADE · '+sel;$('verdict').style.color='#ff5a5a';$('vreasons').innerHTML='<li>Market history for '+sel+' is not loaded yet.</li>';lastSummary='GUARDIAL Risk Terminal (paper-only)\nNO NEW TRADE · '+sel+'\nMarket history not loaded yet.';$('fill').style.width=0;return}
  const p=(live&&L[sel])||0,up=d.open*(1+d.band/100),dn=d.open*(1-d.band/100),u=used(d,p);
  $('band').textContent='±'+f(d.band)+'%';
  $('levels').innerHTML=`<span class="g">Top ${px(up)}</span> · 00:00 ${px(d.open)} · <span class="r">Bottom ${px(dn)}</span>`;
@@ -104,7 +121,12 @@ function render(){
  $('card').innerHTML=d.card.slice().reverse().map(x=>tr([new Date(x.t).toISOString().slice(0,10),'±'+f(x.f)+'%',f(x.m)+'%',x.m<=x.f?'HELD':'BROKEN'],['','','',x.m<=x.f?'g':'r'])).join('');
  const sd=+$('side').value,mine=num('stop')||d.band;
  $('hits').innerHTML=[...[1,2,3,5].map(x=>['',x]),['Yours ',mine]].map(([n,x])=>{const h=stopHit(d.adv[sd],x,d.sig)*100;return tr([n+f(x,2)+'%',f(h,0)+'%'],['',h>50?'r':h>25?'a':'g'])}).join('');
- const price=p,acct=num('acct'),stop=num('stop')||d.band,lev=Math.min(125,Math.max(1,num('lev'))),side=+$('side').value,cost=num('cost'),rule=R[sel];
+ const acct=num('acct'),stop=num('stop')||d.band,target=num('target')||2*stop,lev=Math.min(125,Math.max(1,num('lev'))),side=+$('side').value,cost=num('cost'),rule=R[sel];
+ if(!entryEdited&&p&&document.activeElement!==$('entry'))$('entry').value=+p.toPrecision(8);
+ const price=entryEdited?num('entry'):p;
+ const stopPx=price?priceAtPct(price,side,stop,-1):0,targetPx=price?priceAtPct(price,side,target,1):0,plan=planStats(stop,target,cost);
+ if(price&&document.activeElement!==$('stoppx'))$('stoppx').value=+stopPx.toPrecision(8);
+ if(price&&document.activeElement!==$('targetpx'))$('targetpx').value=+targetPx.toPrecision(8);
  ready=null;
  const openRisk=book.reduce((a,x)=>a+x.risk,0),room=Math.max(0,acct*num('limit')/100-num('lost')-openRisk);
  const riskPct=num('risk'),wantRisk=acct*riskPct/100;
@@ -114,17 +136,18 @@ function render(){
  const liqd=liqPct(lev,side);
  const gv=z.error?{blocks:[],cautions:[]}:guardVerdict({lev,riskPct,n:z.n,acct,liqd});
  let block=z.error||gv.blocks[0]||(liqd!==null&&liqd<=stop?'DANGER: liquidation comes before your stop. Lower leverage.':'')||(acct*lev-book.reduce((a,x)=>a+x.n/x.lev,0)*lev<z.n?'Not enough free margin.':'');
- const cautions=[...gv.cautions,...(liqd!==null&&liqd<=d.band&&!(liqd<=stop)?['Liquidation sits inside today’s normal range ('+f(liqd)+'% vs ±'+f(d.band)+'%).']:[])];
+ const cautions=[...gv.cautions,...(entryEdited&&p&&price&&Math.abs(price/p-1)>.02?['Entry is '+f(Math.abs(price/p-1)*100,1)+'% away from the live price. Sizing uses your entry.']:[]),...(liqd!==null&&liqd<=d.band&&!(liqd<=stop)?['Liquidation sits inside today’s normal range ('+f(liqd)+'% vs ±'+f(d.band)+'%).']:[])];
  const allBlocks=z.error?[z.error]:[...gv.blocks,...(block&&!gv.blocks.includes(block)?[block]:[])];
  $('verdict').textContent=(allBlocks.length?'NO NEW TRADE':cautions.length?'CAUTION':'INSIDE YOUR LIMITS')+' · '+sel+' '+(side>0?'LONG':'SHORT');
  $('verdict').style.color=allBlocks.length?'#ff5a5a':cautions.length?'#ffa028':'#3ddc84';
  $('vreasons').innerHTML=[...allBlocks,...cautions].map(x=>`<li>${x}</li>`).join('')||'<li>No limit is broken. This says nothing about which way price will go.</li>';
  $('warn').textContent=block||cautions[0]||'';
- if(z.error){$('size').innerHTML=tr([z.error,'']);$('stress').textContent='';$('capmsg').textContent='';return}
- const {n,margin}=z;if(!block)ready={coin:sel,side,n,lev,risk:z.risk};
+ if(z.error){$('size').innerHTML=tr([z.error,'']);$('stress').textContent='';$('capmsg').textContent='';lastSummary='GUARDIAL Risk Terminal (paper-only)\n'+sel+' '+(side>0?'LONG':'SHORT')+' — '+$('verdict').textContent+'\n'+z.error;return}
+ const {n,margin}=z;if(!block)ready={coin:sel,side,n,lev,risk:z.risk,entry:price,stopPx,targetPx,stopPct:stop,targetPct:target,qty:z.qty};
  const wantNotional=Math.min(wantRisk,room)/((stop+cost)/100);
  $('capmsg').textContent=room<wantRisk-1e-9?('Your '+f(riskPct)+'% risk was cut to '+f(acct?z.risk/acct*100:0)+'% by the daily loss limit (only '+f(room)+' USDT of loss room left after lost today + open risk). Constraint that bound the size: daily loss limit.'):wantNotional>acct*lev?('Size was capped by account × leverage ('+f(acct*lev)+' USDT max notional). Constraint that bound the size: account/leverage cap.'):'Constraint that bound the size: your risk %.';
- $('size').innerHTML=[['Position size',f(n)+' USDT'],['Coins (exchange step)',f(z.qty,5)+' '+sel],['Margin used',f(margin)+' USDT'],['Stop price',px(price*(1-side*stop/100))],['Loss at stop with costs',f(z.risk)+' USDT'],['Daily loss room left',f(room)+' USDT'],['Rough liquidation price',liqd===null?'none (spot)':px(price*(1-side*liqd/100))]].map(r=>tr(r)).join('');
+ $('size').innerHTML=[['Entry price'+(entryEdited?' (yours)':' (live)'),px(price)],['Position size',f(n)+' USDT'],['Coins (exchange step)',f(z.qty,5)+' '+sel],['Margin used',f(margin)+' USDT'],['Stop price ('+f(stop,2)+'%)',px(stopPx)],['Target price ('+f(target,2)+'%)',px(targetPx)],['Reward : risk (net of costs)',plan?f(plan.rr,2)+' : 1':'—'],['Break-even win rate',plan?f(plan.be,1)+'%':'—'],['Gain at target with costs',plan?f(n*plan.gainPct/100)+' USDT':'—'],['Loss at stop with costs',f(z.risk)+' USDT'],['Daily loss room left',f(room)+' USDT'],['Rough liquidation price',liqd===null?'none (spot)':px(price*(1-side*liqd/100))]].map(r=>tr(r)).join('');
+ lastSummary=['GUARDIAL Risk Terminal (paper-only)','Verdict: '+$('verdict').textContent,...allBlocks,...cautions].join('\n')+'\n'+[sel+' '+(side>0?'LONG':'SHORT')+' '+lev+'x','Entry '+px(price),'Size '+f(n)+' USDT ('+f(z.qty,5)+' '+sel+')','Margin '+f(margin)+' USDT','Stop '+px(stopPx)+' ('+f(stop,2)+'%)','Target '+px(targetPx)+' ('+f(target,2)+'%)','Reward:risk '+(plan?f(plan.rr,2)+':1':'—')+' · break-even win rate '+(plan?f(plan.be,1)+'%':'—'),'Loss at stop with costs '+f(z.risk)+' USDT'].join('\n');
  $('stress').innerHTML=[['Today’s range',d.band],['−5% shock',5],['−10% shock',10],['−20% shock',20],['Worst day in data',d.max]].map(([name,s])=>{const hit=liqd!==null&&s>=liqd,loss=hit?margin:n*s/100;return tr([name.replace('−','')+' ('+f(s,1)+'%)',f(loss)+(hit?' LIQUIDATED (capped at margin)':''),f(acct?loss/acct*100:0,1)+'%'],['',hit?'r':''])}).join('');
 }
 let ready=null,book=[],bad=false;const R={};
@@ -133,7 +156,8 @@ const save=()=>{try{localStorage.setItem('gd_book',JSON.stringify(book))}catch{b
 function beta(coin){const a=D[coin]?.ret,b=D.BTC?.ret;if(!a||!b)return;const t=Object.keys(b).filter(k=>k in a),m=x=>t.reduce((s,k)=>s+x[k],0)/t.length,ma=m(a),mb=m(b);return t.reduce((s,k)=>s+(a[k]-ma)*(b[k]-mb),0)/t.reduce((s,k)=>s+(b[k]-mb)**2,0)}
 function renderBook(){
  const acct=num('acct'),live=Date.now()-last<5000;
- $('book').innerHTML=book.map((p,i)=>tr([(p.side>0?'LONG ':'SHORT ')+p.coin+' '+p.lev+'x',f(p.n),f(p.risk),`<button data-x="${i}" class="r">close</button>`])).join('');
+ $('book').innerHTML=book.map((p,i)=>{const lp=live?L[p.coin]:0,has=lp&&p.entry>0,pnl=has?Math.max(-p.n/p.lev,p.side*p.n*(lp/p.entry-1)):null,dist=has&&p.stopPx>0?p.side*(lp-p.stopPx)/lp*100:null;
+  return tr([(p.side>0?'LONG ':'SHORT ')+p.coin+' '+p.lev+'x',p.entry?px(p.entry):'—',p.stopPx?px(p.stopPx):'—',p.targetPx?px(p.targetPx):'—',f(p.n),f(p.risk),pnl===null?'—':(pnl>=0?'+':'')+f(pnl),dist===null?'—':dist<=0?'STOP HIT':f(dist,2)+'%',`<button data-x="${i}" class="r" aria-label="Close ${p.coin} paper position">close</button>`],['','','','','','',pnl<0?'r':'g',dist!==null&&dist<=0?'r':''])}).join('');
  $('open').textContent=(bad?'Saved book could not be read or written. ':'')+'Total risk at stops: '+f(book.reduce((a,x)=>a+x.risk,0))+' USDT. Stops can be skipped in a crash.';
  if(book.length>1){const o=overlap(book,Object.fromEntries(C.map(c=>[c,D[c]?.ret])));if(Number.isFinite(o))$('open').textContent+=` Overlap: your book swings ${f(o*100,0)}% as much as if it were one single trade.`+(o>.8?' These are nearly the same bet.':'')}
  const rows=[];
@@ -144,18 +168,33 @@ function renderBook(){
 }
 $('add').onclick=()=>{render();if(ready&&Date.now()-last<5000){book.push(ready);save();render();}renderBook()};
 $('book').onclick=e=>{const i=e.target.dataset?.x;if(i!==undefined){book.splice(+i,1);save();render();renderBook()}};
+const SETTINGS=['acct','risk','stop','target','lev','cost','limit','lost','side'];
+function saveSettings(){try{localStorage.setItem('gd_rt_settings',JSON.stringify({sel,preset,...Object.fromEntries(SETTINGS.map(i=>[i,$(i).value]))}))}catch{}}
+function markPreset(){for(const n of['safe','normal','custom'])$('preset-'+n).setAttribute('aria-pressed',String(preset===n))}
+try{const x=JSON.parse(localStorage.getItem('gd_rt_settings')||'null');if(x){if(C.includes(x.sel))sel=x.sel;if(['safe','normal','custom'].includes(x.preset))preset=x.preset;for(const i of SETTINGS)if(x[i]!==undefined&&x[i]!=='')$(i).value=x[i]}}catch{}
+markPreset();
+for(const [name,r,lv,lim] of[['safe',0.5,1,2],['normal',1,3,3]])$('preset-'+name).onclick=()=>{preset=name;$('risk').value=r;$('lev').value=lv;$('limit').value=lim;markPreset();saveSettings();render();renderBook()};
+$('preset-custom').onclick=()=>{preset='custom';markPreset();saveSettings()};
+$('uselive').onclick=()=>{entryEdited=false;$('copied').textContent='';render();renderBook()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(lastSummary)}catch{const t=document.createElement('textarea');t.value=lastSummary;document.body.append(t);t.select();document.execCommand('copy');t.remove()}$('copied').textContent='Copied.';setTimeout(()=>$('copied').textContent='',2500)};
 async function rules(){try{const q=encodeURIComponent(JSON.stringify(C.map(c=>c+'USDT')));for(const x of(await get('https://data-api.binance.vision/api/v3/exchangeInfo?symbols='+q)).symbols){const g=t=>x.filters.find(y=>y.filterType===t);R[x.symbol.replace('USDT','')]={step:+g('LOT_SIZE').stepSize,min:+(g('NOTIONAL')||g('MIN_NOTIONAL')||{}).minNotional||0}}}catch{setTimeout(rules,1e4)}}
 rules();setInterval(()=>{if(!D[sel])ready=null;renderBook()},1000);
-$('watch').onclick=e=>{const b=e.target.closest('tr')?.querySelector('[data-c]');if(b&&b.dataset.c!==sel){sel=b.dataset.c;ready=null;render();renderBook()}};
-document.addEventListener('input',()=>{render();renderBook()});
-document.addEventListener('change',()=>{render();renderBook()});
+$('watch').onclick=e=>{const b=e.target.closest('tr')?.querySelector('[data-c]');if(b&&b.dataset.c!==sel){sel=b.dataset.c;ready=null;entryEdited=false;saveSettings();render();renderBook();if(!D[sel])load(sel).then(()=>{render();renderBook()}).catch(()=>{})}};
+function onEdit(e){const id=e.target.id;
+ if(id==='entry')entryEdited=true;
+ if((id==='stoppx'||id==='targetpx')){const entry=num('entry'),side=+$('side').value,v=+e.target.value;
+  if(entry>0&&v>0){const pct=pctAtPrice(entry,side,v,id==='stoppx'?-1:1);$(id==='stoppx'?'stop':'target').value=pct>0?+pct.toFixed(4):''}}
+ if(['risk','lev','limit'].includes(id)&&preset!=='custom'){preset='custom';markPreset()}
+ saveSettings();render();renderBook()}
+document.addEventListener('input',onEdit);
+document.addEventListener('change',onEdit);
 function connect(){
  const ws=new WebSocket('wss://data-stream.binance.vision/stream?streams='+C.map(c=>c.toLowerCase()+'usdt@miniTicker').join('/'));
  ws.onmessage=e=>{const x=JSON.parse(e.data).data,c=x.s.replace('USDT','');L[c]=+x.c;last=Date.now();const d=D[c];if(d){d.hi=Math.max(d.hi,L[c]);d.lo=Math.min(d.lo,L[c])}};
  ws.onclose=()=>setTimeout(connect,3000);
 }
 let busy=false;
-async function refresh(){if(busy)return;busy=true;for(const c of C){try{await load(c)}catch{if(D[c]&&D[c].day!==Math.floor(Date.now()/864e5))delete D[c]}render()}busy=false}
+async function refresh(){if(busy)return;busy=true;const order=[...new Set([sel,'BTC',...book.map(p=>p.coin),...C])];for(const c of order){try{await load(c)}catch{if(D[c]&&D[c].day!==Math.floor(Date.now()/864e5))delete D[c]}render();renderBook()}busy=false}
 async function funding(){for(const c of C){try{F[c]=+(await get(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${c}USDT`)).lastFundingRate*100}catch{delete F[c]}}}
 connect();refresh();funding();setInterval(render,1000);setInterval(funding,6e4);setInterval(refresh,6e5);
 setInterval(()=>{if(C.some(c=>D[c]&&D[c].day!==Math.floor(Date.now()/864e5))){for(const c of C)delete D[c];refresh()}},3e4);
