@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GUARDIAL — Capital Protection Tools</title>
-<meta name="description" content="Paper-only crypto risk-management tools: Capital Guard and Risk Terminal. No live orders, no API keys, no price prediction.">
+<meta name="description" content="Paper-only crypto risk-management and evidence tools: Capital Guard, Risk Terminal and the Sovereign Alert Evaluation Log. No live orders, no API keys, no price prediction.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="GUARDIAL — Capital Protection Tools">
-<meta property="og:description" content="A trading tool that can say NO. Paper-only position sizing, daily loss limits, stop-hit checks and a gate log. No live orders, no API keys, no price prediction.">
+<meta property="og:description" content="A trading tool that can say NO — and an evidence log that audits whether alerts predict anything. Paper-only, no live orders, no API keys, no price prediction.">
 <meta property="og:url" content="https://sahilsingh98356203-tech.github.io/guardial-capital-guard/">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="GUARDIAL — Capital Protection Tools">
@@ -18,8 +18,9 @@
   main{max-width:920px;margin:0 auto;padding:56px 20px}
   h1{font-size:42px;margin:0 0 10px;letter-spacing:.02em} .sub{color:var(--muted);font-size:18px;line-height:1.55;max-width:720px}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:34px}
-  a.card{display:block;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;color:var(--text);text-decoration:none}
+  a.card{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;color:var(--text);text-decoration:none}
   a.card:hover{border-color:var(--accent)} h2{margin:0 0 8px;font-size:22px} p{color:var(--muted);line-height:1.55}
+  .stat{margin-top:auto;padding-top:18px;color:var(--accent);font-size:13px;letter-spacing:.02em}
   .tag{display:inline-block;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:3px 10px;font-size:12px;margin-bottom:14px}
   footer{margin-top:36px;color:var(--muted);font-size:14px;line-height:1.6;border-top:1px solid var(--border);padding-top:20px}
   .links{margin-top:26px;display:flex;gap:12px;flex-wrap:wrap}
@@ -39,16 +40,19 @@
       <span class="tag">PAPER ONLY</span>
       <h2>Capital Guard</h2>
       <p>Can I open this trade? Daily/weekly limits, position sizing, stop-hit checks, gate log, journal, habit and weekly review.</p>
+      <span class="stat">10 coins · live Binance prices · gate log</span>
     </a>
     <a class="card" href="./risk-terminal.html">
       <span class="tag">PAPER ONLY</span>
       <h2>Risk Terminal</h2>
       <p>Today's range, position sizer, stop-hit table, paper book, correlated book stress and 14-day report card.</p>
+      <span class="stat">5 coins · stop-hit table · 14-day report card</span>
     </a>
     <a class="card" href="./sovereign-eval.html">
       <span class="tag">EVIDENCE LOG</span>
       <h2>Sovereign Alert Evaluation</h2>
       <p>Does a flow alert actually predict anything? Finalized outcomes at pre-registered horizons, net of costs, against baselines — with a verdict that can say INSUFFICIENT EVIDENCE.</p>
+      <span class="stat">4 alerts finalized · verdict: insufficient evidence</span>
     </a>
   </div>
   <div class="how">
