@@ -1,0 +1,117 @@
+{
+  "exportedAtUtc": "2026-12-15T12:36:17Z",
+  "alerts": [
+    {
+      "id": "seed-2026121546",
+      "ts": 1797307560000,
+      "side": "Selling",
+      "price": 45031.51,
+      "signals": null,
+      "bandPct": null,
+      "flow15": null,
+      "flow60": null,
+      "volX": null,
+      "risk": null,
+      "note": "Real example alert from GUARDIAL Sovereign (Dec 2026). Outcomes finalized from Binance public candle closes.",
+      "context": {
+        "pre1hPrice": 45346.2,
+        "pre4hPrice": 45903.01
+      },
+      "outcome": {
+        "prices": {
+          "m15": 44892.09,
+          "h1": 44728.33,
+          "h4": 44130.62
+        },
+        "finalizedAtUtc": "2026-12-15T12:36:17Z",
+        "source": "binance",
+        "price4h": 44130.62
+      }
+    },
+    {
+      "id": "seed-202612142257",
+      "ts": 1797289020000,
+      "side": "Selling",
+      "price": 45172.2,
+      "signals": null,
+      "bandPct": null,
+      "flow15": null,
+      "flow60": null,
+      "volX": null,
+      "risk": null,
+      "note": "Real example alert from GUARDIAL Sovereign (Dec 2026). Outcomes finalized from Binance public candle closes.",
+      "context": {
+        "pre1hPrice": 46420.33,
+        "pre4hPrice": 46766.47
+      },
+      "outcome": {
+        "prices": {
+          "m15": 45401.48,
+          "h1": 45750.84,
+          "h4": 45307.16
+        },
+        "finalizedAtUtc": "2026-12-15T12:36:17Z",
+        "source": "binance",
+        "price4h": 45307.16
+      }
+    },
+    {
+      "id": "seed-202612131011",
+      "ts": 1797156660000,
+      "side": "Selling",
+      "price": 47945.21,
+      "signals": null,
+      "bandPct": null,
+      "flow15": null,
+      "flow60": null,
+      "volX": null,
+      "risk": null,
+      "note": "Real example alert from GUARDIAL Sovereign (Dec 2026). Outcomes finalized from Binance public candle closes.",
+      "context": {
+        "pre1hPrice": 48253.43,
+        "pre4hPrice": 48469.62
+      },
+      "outcome": {
+        "prices": {
+          "m15": 47887.56,
+          "h1": 47690.55,
+          "h4": 47876.0,
+          "h24": 46926.74
+        },
+        "finalizedAtUtc": "2026-12-15T12:36:17Z",
+        "source": "binance",
+        "price4h": 47876.0,
+        "price24h": 46926.74
+      }
+    },
+    {
+      "id": "seed-202612122315",
+      "ts": 1797117300000,
+      "side": "Selling",
+      "price": 47484.81,
+      "signals": null,
+      "bandPct": null,
+      "flow15": null,
+      "flow60": null,
+      "volX": null,
+      "risk": null,
+      "note": "Real example alert from GUARDIAL Sovereign (Dec 2026). Outcomes finalized from Binance public candle closes.",
+      "context": {
+        "pre1hPrice": 48013.49,
+        "pre4hPrice": 47735.52
+      },
+      "outcome": {
+        "prices": {
+          "m15": 47567.32,
+          "h1": 47653.43,
+          "h4": 48009.74,
+          "h24": 47742.56
+        },
+        "finalizedAtUtc": "2026-12-15T12:36:17Z",
+        "source": "binance",
+        "price4h": 48009.74,
+        "price24h": 47742.56
+      }
+    }
+  ]
+}

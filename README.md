@@ -1,8 +1,8 @@
-# GUARDIAL — Capital Protection Tools
+# GUARDIAL — Capital Protection & Evidence Tools
 
-Paper-only crypto risk-management tools built by Sahil, a 3rd-year BTech student.
+Paper-only crypto risk-management and signal-evaluation tools built by Sahil, a 3rd-year BTech student.
 
-GUARDIAL does **not** predict price, does **not** place orders, and does **not** connect to any exchange account. It answers a different question: *given my account, my limits, and today's market range, is this trade sized safely — or should I stop?*
+GUARDIAL does **not** predict price, does **not** place orders, and does **not** connect to any exchange account. It answers different questions: *given my account, my limits, and today's market range, is this trade sized safely — or should I stop?* And: *does this alert actually predict anything, after costs?*
 
 ## Live site
 
@@ -12,7 +12,8 @@ GUARDIAL does **not** predict price, does **not** place orders, and does **not**
 
 - **Capital Guard** (`capital-guard.html`) — "Can I open this trade?" Daily/weekly/monthly loss limits, max open risk, leverage cap, cooldown/lock, mandatory trade reason, gate log, paper journal, habit review and weekly review. Ships with self-tests in the file.
 - **Risk Terminal** (`risk-terminal.html`) — today's range band, position sizer, "will normal noise hit my stop?" table, paper book, correlated book stress test, and a 14-day report card.
-- **Landing page** (`index.html`) — links both tools.
+- **Sovereign Alert Evaluation Log** (`sovereign-eval.html`) — "Does this alert actually predict anything?" Append-only alert log with outcomes finalized from Binance public candle closes at pre-registered horizons (+15m/+1h/+4h/+24h), net of 0.22% round-trip costs, hit rate with Wilson confidence interval, market base-rate comparison, and a verdict that stays at INSUFFICIENT EVIDENCE until the data earns more. Opens with 4 real example alerts (Dec 2026): hits 2/4, mean net −0.04% per alert at +4h — no edge claimed. Ships with self-tests in the file.
+- **Landing page** (`index.html`) — links all tools.
 
 ## How it works
 
@@ -43,4 +44,4 @@ Educational and research use only. Not financial advice, not a signal service, a
 
 ## Status
 
-Research-stage project. No verified trading edge is claimed. Current goal: validate whether traders actually use the guard weekly to avoid oversized, emotional, and limit-breaking trades.
+Research-stage project. No verified trading edge is claimed — the evaluation log currently says INSUFFICIENT EVIDENCE about its own alerts, which is the point. Current goals: validate whether traders actually use the guard weekly to avoid oversized, emotional, and limit-breaking trades, and accumulate enough finalized alerts (30+ over 10+ days, both sides) for the evaluation verdict to mean something.

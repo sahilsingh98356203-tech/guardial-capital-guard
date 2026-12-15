@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GUARDIAL Sovereign — Alert Evaluation Log</title>
+<meta name="description" content="Evidence log for BTC flow alerts: finalized outcomes at pre-registered horizons, net of costs, against baselines. ABORT until a rule proves itself. Paper evaluation only — no orders, no keys, no advice.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="GUARDIAL Sovereign — Alert Evaluation Log">
+<meta property="og:description" content="Does the alert actually predict anything? Finalized outcomes, costs deducted, confidence intervals shown. A tool that can say INSUFFICIENT EVIDENCE.">
+<meta property="og:url" content="https://sahilsingh98356203-tech.github.io/guardial-capital-guard/sovereign-eval.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="GUARDIAL Sovereign — Alert Evaluation Log">
+<meta name="twitter:description" content="Does the alert actually predict anything? Finalized outcomes, costs deducted, confidence intervals shown.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23160b2e'/%3E%3Cpath d='M32 8 L52 16 V32 C52 46 43 53 32 57 C21 53 12 46 12 32 V16 Z' fill='none' stroke='%23a78bfa' stroke-width='4'/%3E%3Cpath d='M22 34 L29 41 L43 25' fill='none' stroke='%233ddc97' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#160b2e; --panel:#1f1240; --panel2:#261751; --line:#3a2670;
+    --text:#ece7ff; --muted:#b3a6e0; --faint:#8b7cc4;
+    --good:#3ddc97; --bad:#ff6b8a; --warn:#ffc857; --accent:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.45;padding:20px;max-width:1080px;margin:0 auto}
+  h1{font-size:28px;margin:0 0 4px;letter-spacing:.3px}
+  .sub{color:var(--muted);margin:0 0 18px;font-size:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:16px 18px;margin:0 0 16px}
+  .card h2{font-size:15px;margin:0 0 10px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+  #verdict{font-size:22px;font-weight:700;margin:0 0 6px}
+  #verdictDetail{color:var(--muted);margin:0;font-size:14px}
+  .verdict-abort{color:var(--bad)} .verdict-wait{color:var(--warn)}
+  .verdict-promising{color:var(--good)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .stat .k{font-size:12px;color:var(--faint);text-transform:uppercase;letter-spacing:.06em}
+  .stat .v{font-size:22px;font-weight:700;margin-top:2px}
+  .stat .d{font-size:12px;color:var(--muted);margin-top:2px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 8px;text-align:right;border-bottom:1px solid var(--line);
+    white-space:nowrap}
+  th{color:var(--faint);font-weight:600;text-transform:uppercase;font-size:11px;
+    letter-spacing:.05em}
+  td:first-child,th:first-child{text-align:left}
+  td.l,th.l{text-align:left}
+  .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;
+    font-weight:700;border:1px solid var(--line)}
+  .b-sell{color:var(--bad)} .b-buy{color:var(--good)}
+  .b-hit{color:var(--good)} .b-miss{color:var(--bad)}
+  .b-pend{color:var(--warn)} .b-overlap{color:var(--warn)}
+  label{display:block;font-size:12px;color:var(--muted);margin:0 0 4px}
+  input,select,textarea{background:#120826;color:var(--text);
+    border:1px solid var(--line);border-radius:8px;padding:8px 10px;
+    font-size:14px;width:100%}
+  .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+    gap:12px;align-items:end}
+  button{background:var(--accent);color:#160b2e;border:0;border-radius:8px;
+    padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer}
+  button.secondary{background:transparent;color:var(--text);
+    border:1px solid var(--line)}
+  button.small{padding:5px 10px;font-size:12px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .note{color:var(--muted);font-size:13px}
+  .small{font-size:12px;color:var(--faint)}
+  .pos{color:var(--good)} .neg{color:var(--bad)}
+  #selftest{font-size:13px}
+  details summary{cursor:pointer;color:var(--muted);font-size:13px}
+  .scroll{overflow-x:auto}
+  footer{color:var(--faint);font-size:12px;margin:24px 0 8px}
+</style>
+</head>
+<body>
+<h1>GUARDIAL Sovereign — Alert Evaluation Log</h1>
+<p class="sub">Evidence log for big-move flow alerts. Trade call stays
+<b>ABORT</b> until a rule proves itself after costs, on finalized outcomes,
+against baselines. This tool can reject a rule or flag it promising —
+it never declares a proven edge.</p>
+
+<section class="card">
+  <h2>How to use</h2>
+  <p class="note"><b>1 · Log the alert when it fires</b> — timestamp (UTC),
+  flow side, price, and whatever signal context you have. Alerts are
+  append-only: recorded predictions cannot be edited later.</p>
+  <p class="note"><b>2 · Finalize outcomes</b> — one click fetches Binance
+  public candle closes at the pre-registered horizons (+15m / +1h / +4h /
+  +24h), plus the move that led into the alert and the best/worst excursion
+  inside +4h. Nothing is estimated; failures stay pending.</p>
+  <p class="note"><b>3 · Read the verdict honestly</b> — hit rate with a
+  confidence interval, net of 0.22% round-trip costs, against doing
+  nothing and against the market's own base rate. Below 30 finalized
+  alerts over 10 independent days the only honest verdict is
+  INSUFFICIENT EVIDENCE.</p>
+  <p class="small">Opens with 4 real example alerts from GUARDIAL Sovereign
+  (December 2026), already finalized, so you can see the evaluation working.
+  Use <b>Clear all</b> in the Data section to start your own log. Your data
+  stays in your browser — export regularly.</p>
+</section>
+
+<section class="card" id="backupBanner" style="display:none;border-color:var(--warn)">
+  <h2 style="color:var(--warn)">Back up your log</h2>
+  <p class="note">Your alerts live only in this browser. Clearing site
+  data would erase them. Export a JSON backup now — import restores it
+  anywhere, and recorded predictions are never overwritten.</p>
+  <div class="row">
+    <button id="backupNowBtn" type="button">Download backup (JSON)</button>
+    <span class="small" id="backupInfo"></span>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Verdict</h2>
+  <p id="verdict">—</p>
+  <p id="verdictDetail">—</p>
+  <div class="row" style="margin-top:10px">
+    <button id="copyVerdictBtn" class="secondary small" type="button">Copy verdict summary</button>
+    <button id="cardVerdictBtn" class="secondary small" type="button">Download verdict card (PNG)</button>
+    <span class="small" id="shareMsg"></span>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Evidence so far (finalized alerts only)</h2>
+  <div class="grid" id="stats"></div>
+  <p class="note" id="progressNote"></p>
+  <p class="note" id="baselineNote"></p>
+  <p class="note" id="baseRateNote"></p>
+  <p class="note" id="contextNote"></p>
+  <p class="note" id="overlapNote"></p>
+  <p class="note" id="rangeNote"></p>
+</section>
+
+<section class="card">
+  <h2>Horizon profile (diagnostic — verdict uses +4h only)</h2>
+  <div class="scroll">
+  <table>
+    <thead><tr>
+      <th class="l">Horizon</th><th>n</th><th>Hits</th>
+      <th>Hit rate (95% CI)</th><th>Profitable</th>
+      <th>Mean net %</th><th>Median net %</th>
+    </tr></thead>
+    <tbody id="horizonRows"></tbody>
+  </table>
+  </div>
+  <p class="note">Horizons +15m / +1h / +4h / +24h were pre-registered
+  on 2026-12-15, before any comparison, precisely so the best-looking
+  horizon cannot be cherry-picked afterwards. The verdict stays on the
+  primary +4h horizon until at least 30 alerts are finalized at every
+  horizon over 10+ independent days; only then may a horizon change be
+  proposed, and it then needs a fresh confirmation sample. Shorter
+  horizons also pay the same 0.22% costs on smaller moves.</p>
+</section>
+
+<section class="card">
+  <h2>Log a new alert (append-only)</h2>
+  <p class="note">Record the alert exactly as Sovereign shows it, at trigger
+  time. Alerts cannot be edited afterwards — that is the point. Copy the
+  timestamp (UTC), flow side, and price from the dashboard.</p>
+  <div class="row" style="margin:0 0 12px">
+    <button id="quickSellBtn" type="button" style="background:var(--bad)">Log Selling alert now</button>
+    <button id="quickBuyBtn" type="button" style="background:var(--good)">Log Buying alert now</button>
+    <span class="small">One tap: timestamp and current BTCUSDT price are
+    fetched automatically. Add signal context below only if you have it —
+    a logged alert with no context beats a perfect record you never made.</span>
+  </div>
+  <p class="small" id="quickMsg"></p>
+  <div class="form">
+    <div><label for="fTs">Alert time (UTC)</label>
+      <input id="fTs" type="datetime-local" step="60"></div>
+    <div><label for="fSide">Flow side</label>
+      <select id="fSide"><option>Selling</option><option>Buying</option></select></div>
+    <div><label for="fSymbol">Symbol (Binance Spot)</label>
+      <input id="fSymbol" type="text" value="BTCUSDT"
+        style="text-transform:uppercase"></div>
+    <div><label for="fPrice">Price at alert (USDT)</label>
+      <input id="fPrice" type="number" step="0.01" min="0" placeholder="45454.66"></div>
+    <div><label for="fSignals">Signals agreeing (0–5, blank if unknown)</label>
+      <input id="fSignals" type="number" step="1" min="0" max="5" placeholder="—"></div>
+    <div><label for="fBand">24h range band ±% (blank if unknown)</label>
+      <input id="fBand" type="number" step="0.01" min="0" placeholder="5.64"></div>
+    <div><label for="fFlow15">15m taker flow % (optional)</label>
+      <input id="fFlow15" type="number" step="0.1" placeholder="-13"></div>
+    <div><label for="fFlow60">60m taker flow % (optional)</label>
+      <input id="fFlow60" type="number" step="0.1" placeholder="3"></div>
+    <div><label for="fVolX">Volume × normal (optional)</label>
+      <input id="fVolX" type="number" step="0.1" min="0" placeholder="0.5"></div>
+    <div><label for="fRisk">Risk level (optional)</label>
+      <select id="fRisk"><option value="">—</option>
+        <option>CALM</option><option>NORMAL</option>
+        <option>ELEVATED</option><option>WILD</option></select></div>
+    <div><label for="fNote">Note (optional)</label>
+      <input id="fNote" type="text" placeholder=""></div>
+    <div><button id="addBtn" type="button">Log alert</button></div>
+  </div>
+  <p class="small" id="addMsg"></p>
+</section>
+
+<section class="card">
+  <h2>Alerts</h2>
+  <div class="row" style="margin:0 0 10px">
+    <button id="finalizeAllBtn" type="button">Finalize all due outcomes</button>
+    <span class="small">Fetches every due-but-unrecorded horizon outcome
+    (+15m / +1h / +4h / +24h) plus auto-context (pre-alert move,
+    best/worst excursion inside +4h) from Binance public data, one at
+    a time. Failures stay pending — never estimated.</span>
+  </div>
+  <div class="scroll">
+  <table>
+    <thead><tr>
+      <th class="l">Alert (UTC)</th><th class="l">Side</th><th>Price then</th>
+      <th>Signals</th><th class="l">Status</th><th>Price +4h</th>
+      <th>Gross fav. %</th><th>Net %*</th><th class="l">Result</th><th></th>
+    </tr></thead>
+    <tbody id="alertRows"></tbody>
+  </table>
+  </div>
+  <p class="small">* Net = favourable move minus 0.22% round-trip costs
+  (22 bps, GUARDIAL convention). “Hit” = price moved in the flow direction.
+  “Profitable” = favourable move beat costs. Outcomes finalize at a fixed
+  +4h horizon — never “last seen”.</p>
+</section>
+
+<section class="card">
+  <h2>Data</h2>
+  <div class="row">
+    <button id="exportJson" class="secondary" type="button">Export JSON</button>
+    <button id="exportCsv" class="secondary" type="button">Export CSV</button>
+    <label class="secondary" style="margin:0">
+      <span style="display:inline-block;border:1px solid var(--line);
+        border-radius:8px;padding:9px 14px;font-size:14px;font-weight:700;
+        cursor:pointer;color:var(--text)">Import JSON</span>
+      <input id="importFile" type="file" accept=".json,application/json"
+        style="display:none">
+    </label>
+    <label class="secondary" style="margin:0">
+      <span style="display:inline-block;border:1px solid var(--line);
+        border-radius:8px;padding:9px 14px;font-size:14px;font-weight:700;
+        cursor:pointer;color:var(--text)">Import alerts CSV</span>
+      <input id="importCsvFile" type="file" accept=".csv,text/csv"
+        style="display:none">
+    </label>
+    <button id="reportBtn" class="secondary" type="button">Download track-record report</button>
+    <button id="badgeBtn" class="secondary" type="button">Download verdict badge (SVG)</button>
+    <button id="clearBtn" class="secondary" type="button">Clear all</button>
+  </div>
+  <p class="note">Bring your own signals: CSV import accepts alerts from any
+  source with <b>timestamp, side, price</b> columns (optional: symbol,
+  signals, note) — TradingView exports, spreadsheets, another bot. Outcomes
+  then finalize from Binance public data like any logged alert. The
+  track-record report is a standalone page you can host or send as proof:
+  every alert, every outcome, the method, and the limits.</p>
+  <p class="note">Data lives in this browser (localStorage). Export regularly —
+  clearing browser storage erases the log. Import adds new alerts and can
+  complete a pending alert's outcome, but never overwrites a recorded
+  prediction or a finalized outcome.</p>
+  <p class="small" id="dataMsg"></p>
+</section>
+
+<section class="card">
+  <h2>How outcomes are finalized (frozen definition)</h2>
+  <p class="note">Outcome price at each pre-registered horizon
+  (+15m, +1h, +4h primary, +24h) = close of the Binance BTCUSDT
+  1-minute candle that starts at alert time + horizon (UTC), fetched
+  from Binance public market data (data-api.binance.vision, falling
+  back to api.binance.com; the returned candle open time must match
+  exactly or the fetch is rejected), or entered manually for +4h if
+  the fetch fails. A horizon can only be finalized after it has come
+  due. The +24h horizon also feeds range-band coverage. Changing
+  these definitions later would invalidate comparisons, so they are
+  written here and kept fixed.</p>
+  <details>
+    <summary>Self-tests</summary>
+    <div id="selftest">Running…</div>
+  </details>
+</section>
+
+<footer>
+  <p>Educational / research use only. Not financial advice. Paper
+  evaluation only — no live trading, no exchange API keys, no account
+  connection, no price prediction. Market data comes from public Binance
+  endpoints; your alert log stays in your browser's local storage and is
+  never uploaded. Clearing browser storage erases it — export regularly.</p>
+  <p>Part of GUARDIAL, capital-protection and evidence tools built by Sahil,
+  a 3rd-year BTech student:
+  <a href="./index.html" style="color:var(--accent)">all tools</a> ·
+  <a href="./capital-guard.html" style="color:var(--accent)">Capital Guard</a> ·
+  <a href="./risk-terminal.html" style="color:var(--accent)">Risk Terminal</a> ·
+  <a href="https://github.com/sahilsingh98356203-tech/guardial-capital-guard/issues" style="color:var(--accent)">give feedback</a> ·
+  <a href="https://github.com/sahilsingh98356203-tech/guardial-capital-guard" style="color:var(--accent)">view code</a></p>
+  <p>A promising log still needs out-of-sample confirmation before any
+  rule earns a trade call. ABORT is a valid result.</p>
+</footer>
+
+<script>
+"use strict";
+/* ============ Pure evaluation maths (self-tested below) ============ */
+var COST_PCT = 0.22;            // 22 bps round-trip, GUARDIAL convention
+var HORIZON_MS = 4 * 3600 * 1000;
+var DAY_MS = 24 * 3600 * 1000;
+/* Pre-registered evaluation horizons (fixed 2026-12-15, before any
+   horizon comparison). +4h is the primary horizon: the verdict is
+   based on it alone. Other horizons are diagnostic until at least 30
+   alerts are finalized at every horizon over 10+ independent days;
+   only then may a horizon change be proposed, and it then needs a
+   fresh confirmation sample. Picking the best-looking horizon from a
+   handful of alerts is overfitting and is explicitly not done here. */
+var HORIZONS = [
+  { key: "m15", label: "+15m", ms: 15 * 60 * 1000 },
+  { key: "h1",  label: "+1h",  ms: 3600 * 1000 },
+  { key: "h4",  label: "+4h",  ms: HORIZON_MS, primary: true },
+  { key: "h24", label: "+24h", ms: DAY_MS }
+];
+function outcomePrices(a){
+  var p = {};
+  if (a.outcome) {
+    if (a.outcome.prices)
+      HORIZONS.forEach(function(h){
+        if (a.outcome.prices[h.key] > 0) p[h.key] = a.outcome.prices[h.key];
+      });
+    if (!(p.h4 > 0) && a.outcome.price4h > 0) p.h4 = a.outcome.price4h;
+    if (!(p.h24 > 0) && a.outcome.price24h > 0) p.h24 = a.outcome.price24h;
+  }
+  return p;
+}
+
+function changePct(from, to){ return (to - from) / from * 100; }
+function favourablePct(side, from, to){
+  var c = changePct(from, to);
+  return side === "Selling" ? -c : c;
+}
+function netPct(side, from, to){ return favourablePct(side, from, to) - COST_PCT; }
+function isHit(side, from, to){ return favourablePct(side, from, to) > 0; }
+function isProfitable(side, from, to){ return favourablePct(side, from, to) > COST_PCT; }
+
+function wilson(k, n, z){
+  z = z || 1.96;
+  if (n <= 0) return [0, 1];
+  var p = k / n, d = 1 + z * z / n;
+  var centre = (p + z * z / (2 * n)) / d;
+  var margin = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+  return [Math.max(0, centre - margin), Math.min(1, centre + margin)];
+}
+function mean(xs){ return xs.length ? xs.reduce(function(a,b){return a+b;},0) / xs.length : null; }
+function median(xs){
+  if (!xs.length) return null;
+  var s = xs.slice().sort(function(a,b){return a-b;}), m = Math.floor(s.length/2);
+  return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2;
+}
+function utcDay(ts){ return new Date(ts).toISOString().slice(0,10); }
+
+/* Episodes: alerts chained by gaps under 4h belong to one episode
+   (one market move can fire several alerts). Reported alongside the
+   alert count so clustered alerts never inflate the sample silently. */
+function episodeCount(alerts){
+  if (!alerts.length) return 0;
+  var sorted = alerts.slice().sort(function(a,b){ return a.ts - b.ts; });
+  var episodes = 1;
+  for (var i = 1; i < sorted.length; i++)
+    if (sorted[i].ts - sorted[i-1].ts >= HORIZON_MS) episodes++;
+  return episodes;
+}
+
+/* Automatic context, fetched from Binance public data at finalize
+   time (never typed by hand, so it cannot be cherry-picked):
+   - pre1hPrice / pre4hPrice: candle closes 1h / 4h before the alert.
+     Tests whether alerts fire after the move (late flow / exhaustion)
+     or before it (continuation).
+   - windowHigh / windowLow: extremes of 1m candles from the alert
+     minute through +4h. Gives favourable/adverse excursion: was the
+     signal right at some point inside the window even if the +4h
+     endpoint disagreed? */
+function contextStats(alerts){
+  function preChange(a, key){
+    return a.context && a.context[key] > 0
+      ? changePct(a.context[key], a.price) : null;
+  }
+  function excursion(a){
+    if (!a.context || !(a.context.windowHigh > 0) ||
+        !(a.context.windowLow > 0)) return null;
+    var up = changePct(a.price, a.context.windowHigh);
+    var down = changePct(a.price, a.context.windowLow);
+    return a.side === "Selling"
+      ? { mfe: -down, mae: up } : { mfe: up, mae: -down };
+  }
+  var out = {};
+  ["Selling","Buying"].forEach(function(side){
+    var s = alerts.filter(function(a){ return a.side === side; });
+    var pre1 = s.map(function(a){ return preChange(a, "pre1hPrice"); })
+      .filter(function(x){ return x !== null; });
+    var pre4 = s.map(function(a){ return preChange(a, "pre4hPrice"); })
+      .filter(function(x){ return x !== null; });
+    var exc = s.map(excursion).filter(function(x){ return x !== null; });
+    out[side] = { n: s.length,
+      pre1hN: pre1.length, meanPre1h: mean(pre1),
+      pre4hN: pre4.length, meanPre4h: mean(pre4),
+      excN: exc.length,
+      meanMfe: mean(exc.map(function(e){ return e.mfe; })),
+      meanMae: mean(exc.map(function(e){ return e.mae; })) };
+  });
+  return out;
+}
+
+/* Base rate: what BTC does in ordinary 4h windows, so a hit rate can
+   be judged against the market's own drift, not just 50%.
+   candles: array of [open, close] pairs (non-overlapping 4h). */
+function baseRate(candles){
+  var changes = candles.filter(function(c){
+    return c[0] > 0 && c[1] > 0;
+  }).map(function(c){ return changePct(c[0], c[1]); });
+  if (!changes.length) return null;
+  var down = changes.filter(function(x){ return x < 0; }).length;
+  return { n: changes.length,
+    pctDown: down / changes.length,
+    pctUp: 1 - down / changes.length,
+    meanChange: mean(changes),
+    meanAbsChange: mean(changes.map(function(x){ return Math.abs(x); })) };
+}
+
+/* Approximate alerts needed to distinguish a true hit rate p1 from
+   coin-flip 50% (two-sided alpha 0.05, power 0.80, normal approx).
+   Planning guidance only — dependence between alerts raises the
+   real requirement. */
+function alertsNeeded(p1){
+  if (!(p1 > 0.5 && p1 < 1)) return null;
+  var num = 1.96 * 0.5 + 0.8416 * Math.sqrt(p1 * (1 - p1));
+  return Math.ceil(Math.pow(num / (p1 - 0.5), 2));
+}
+
+/* Backup discipline: browser storage can be cleared, so the log
+   nags for an export when data is at risk. Pure and testable. */
+function backupDue(state, nowMs){
+  var n = state.alerts ? state.alerts.length : 0;
+  if (!n) return false;
+  if (!state.lastExportAtMs) return n >= 5;
+  if (nowMs - state.lastExportAtMs > 7 * DAY_MS) return true;
+  var since = n - (state.exportedAlertCount || 0);
+  return since >= 10;
+}
+
+/* Shareable verdict summary: plain text a user can paste anywhere.
+   States the verdict, the numbers, and the limits — never more. */
+function verdictSummaryText(s, v){
+  function pct(x){ return x === null || x === undefined
+    ? "—" : (x > 0 ? "+" : "") + x.toFixed(2) + "%"; }
+  var lines = [
+    "GUARDIAL Sovereign — Alert Evaluation",
+    "Verdict: " + v.title,
+    "Finalized alerts: " + s.finalized + " over " +
+      s.independentDays + " independent day(s), " + s.episodes +
+      " episode(s)",
+    "Hit rate (+4h): " + (s.hitRate === null ? "—"
+      : Math.round(s.hitRate*100) + "% (95% CI " +
+        Math.round(s.ci[0]*100) + "–" + Math.round(s.ci[1]*100) + "%)"),
+    "Mean net per alert after 0.22% costs: " + pct(s.meanNet) +
+      " (median " + pct(s.medianNet) + ")",
+    "Selling " + s.bySide.Selling.n + " · Buying " +
+      s.bySide.Buying.n,
+    "ABORT until a rule proves itself after costs. " +
+      "Paper evaluation only, not financial advice."
+  ];
+  return lines.join("\n");
+}
+
+/* Embeddable verdict badge (SVG). Shows the verdict and the sample
+   behind it — a badge that displays its own uncertainty. */
+function buildBadgeSvg(s, v){
+  function esc(x){ return String(x).replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  var color = v.cls === "verdict-promising" ? "#3ddc97"
+    : v.cls === "verdict-abort" ? "#ff6b8a" : "#ffc857";
+  var hit = s.hitRate === null ? "no finalized alerts"
+    : "hit " + Math.round(s.hitRate*100) + "% (CI " +
+      Math.round(s.ci[0]*100) + "–" + Math.round(s.ci[1]*100) +
+      "%) · n=" + s.finalized;
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="520" ' +
+    'height="96" viewBox="0 0 520 96">' +
+    '<rect width="520" height="96" rx="14" fill="#160b2e"/>' +
+    '<rect x="1" y="1" width="518" height="94" rx="13" fill="none" ' +
+    'stroke="#3a2670" stroke-width="2"/>' +
+    '<text x="24" y="34" font-family="system-ui,sans-serif" ' +
+    'font-size="15" font-weight="bold" fill="#a78bfa">' +
+    'GUARDIAL SOVEREIGN — VERIFIED ALERT LOG</text>' +
+    '<text x="24" y="64" font-family="system-ui,sans-serif" ' +
+    'font-size="21" font-weight="bold" fill="' + color + '">' +
+    esc(v.title) + '</text>' +
+    '<text x="24" y="86" font-family="system-ui,sans-serif" ' +
+    'font-size="14" fill="#b3a6e0">' + esc(hit) +
+    ' · net of costs · paper only</text></svg>';
+}
+
+/* Standalone public track-record report: one self-contained HTML
+   file with the verdict, horizon profile, every alert and outcome,
+   the frozen method, and the limits. Proof, not marketing. */
+function buildReportHtml(alerts, generatedIso){
+  function esc(x){ return String(x === null || x === undefined
+    ? "" : x).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  function pct(x){ return x === null || x === undefined ||
+    !isFinite(x) ? "—" : (x > 0 ? "+" : "") + x.toFixed(2) + "%"; }
+  var s = summarize(alerts), v = verdict(s);
+  var horizonRows = HORIZONS.map(function(hz){
+    var h = s.byHorizon[hz.key];
+    return "<tr><td>" + hz.label + (hz.primary ? " (primary)" : "") +
+      "</td><td>" + h.n + "</td><td>" +
+      (h.n ? h.hits + "/" + h.n : "—") + "</td><td>" +
+      (h.n ? Math.round(h.hitRate*100) + "% (" +
+        Math.round(h.ci[0]*100) + "–" + Math.round(h.ci[1]*100) +
+        "%)" : "—") + "</td><td>" + pct(h.meanNet) +
+      "</td><td>" + pct(h.medianNet) + "</td></tr>";
+  }).join("");
+  var alertRows = alerts.slice()
+    .sort(function(a,b){ return a.ts - b.ts; }).map(function(a){
+      var p = outcomePrices(a);
+      function netAt(k){ return p[k] > 0
+        ? pct(netPct(a.side, a.price, p[k])) : "pending"; }
+      return "<tr><td>" + new Date(a.ts).toISOString()
+        .slice(0,16).replace("T"," ") + " UTC</td><td>" +
+        esc(a.side) + "</td><td>" + esc(a.symbol || "BTCUSDT") +
+        "</td><td>" + a.price + "</td><td>" + netAt("m15") +
+        "</td><td>" + netAt("h1") + "</td><td>" + netAt("h4") +
+        "</td><td>" + netAt("h24") + "</td><td>" +
+        esc(a.note || "") + "</td></tr>";
+    }).join("");
+  return "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=" +
+    "\"utf-8\"><meta name=\"viewport\" content=\"width=device-width," +
+    "initial-scale=1\"><title>GUARDIAL Sovereign — Public Track " +
+    "Record</title><style>body{font-family:system-ui,sans-serif;" +
+    "background:#160b2e;color:#ece7ff;max-width:980px;margin:0 auto;" +
+    "padding:24px;line-height:1.5}table{width:100%;border-collapse:" +
+    "collapse;font-size:13px}th,td{border-bottom:1px solid #3a2670;" +
+    "padding:7px;text-align:right}th{color:#8b7cc4}td:first-child," +
+    "th:first-child{text-align:left}.muted{color:#b3a6e0}</style>" +
+    "</head><body>" +
+    "<h1>GUARDIAL Sovereign — Public Track Record</h1>" +
+    "<p class=\"muted\">Generated " + esc(generatedIso) +
+    ". Every logged alert, finalized from Binance public candle " +
+    "closes at pre-registered horizons (+15m/+1h/+4h primary/+24h), " +
+    "net of 0.22% round-trip costs. Append-only: recorded predictions " +
+    "cannot be edited. Paper evaluation only — not financial advice, " +
+    "no orders, no keys.</p>" +
+    "<h2>Verdict: " + esc(v.title) + "</h2><p>" + esc(v.detail) +
+    "</p><p>Finalized " + s.finalized + " alert(s) over " +
+    s.independentDays + " independent day(s), " + s.episodes +
+    " episode(s). Hit rate (+4h) " +
+    (s.hitRate === null ? "—" : Math.round(s.hitRate*100) +
+      "% (95% CI " + Math.round(s.ci[0]*100) + "–" +
+      Math.round(s.ci[1]*100) + "%)") +
+    ". Mean net per alert " + pct(s.meanNet) + ", median " +
+    pct(s.medianNet) + ".</p>" +
+    "<h2>Horizon profile</h2><table><thead><tr><th>Horizon</th>" +
+    "<th>n</th><th>Hits</th><th>Hit rate (95% CI)</th>" +
+    "<th>Mean net</th><th>Median net</th></tr></thead><tbody>" +
+    horizonRows + "</tbody></table>" +
+    "<h2>All alerts (net % after costs)</h2><table><thead><tr>" +
+    "<th>Alert</th><th>Side</th><th>Symbol</th><th>Price</th>" +
+    "<th>+15m</th><th>+1h</th><th>+4h</th><th>+24h</th><th>Note</th>" +
+    "</tr></thead><tbody>" + alertRows + "</tbody></table>" +
+    "<p class=\"muted\">Method: outcome price = close of the Binance " +
+    "1-minute candle starting at alert time + horizon (UTC). Hit = " +
+    "price moved in the alert direction; profitable = favourable " +
+    "move beat 0.22% costs. Verdict stays INSUFFICIENT EVIDENCE " +
+    "below 30 finalized alerts over 10 independent days and is " +
+    "capped at PROMISING-NOT-PROVEN. ABORT is a valid result.</p>" +
+    "</body></html>";
+}
+/* Bring-your-own-signals: parse a CSV of alerts from any source
+   (TradingView export, spreadsheet, another bot). Required columns:
+   timestamp, side, price. Optional: symbol, signals, note.
+   Deterministic ids make re-importing the same file a no-op. */
+function simpleHash(str){
+  var h = 5381;
+  for (var i = 0; i < str.length; i++)
+    h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+function parseCsvRows(text){
+  var rows = [], row = [], cell = "", quoted = false;
+  for (var i = 0; i < text.length; i++){
+    var ch = text[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (text[i+1] === '"') { cell += '"'; i++; }
+        else quoted = false;
+      } else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i+1] === "\n") i++;
+      row.push(cell); cell = "";
+      if (row.length > 1 || row[0].trim() !== "") rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.length > 1 || row[0].trim() !== "") rows.push(row);
+  return rows;
+}
+function parseAlertsCsv(text){
+  var rows = parseCsvRows(text);
+  if (rows.length < 2) return { alerts: [], invalid: 0,
+    error: "CSV needs a header row plus at least one alert row." };
+  var head = rows[0].map(function(h){ return h.trim().toLowerCase(); });
+  function col(names){
+    for (var i = 0; i < names.length; i++){
+      var idx = head.indexOf(names[i]);
+      if (idx >= 0) return idx;
+    }
+    return -1;
+  }
+  var cTs = col(["timestamp","time","date","datetime","alert_utc","ts"]);
+  var cSide = col(["side","direction","signal","action"]);
+  var cPrice = col(["price","entry","entry_price","alert_price"]);
+  var cSymbol = col(["symbol","pair","ticker","market"]);
+  var cSignals = col(["signals","signals_agreeing","agreement"]);
+  var cNote = col(["note","comment","source"]);
+  if (cTs < 0 || cSide < 0 || cPrice < 0)
+    return { alerts: [], invalid: 0,
+      error: "CSV must have timestamp, side and price columns." };
+  var alerts = [], invalid = 0;
+  rows.slice(1).forEach(function(r){
+    var tsRaw = (r[cTs] || "").trim();
+    var ts = /^\d+$/.test(tsRaw)
+      ? (tsRaw.length <= 10 ? +tsRaw * 1000 : +tsRaw)
+      : Date.parse(tsRaw.replace(" ", "T") +
+          (/Z|[+-]\d{2}:?\d{2}$/.test(tsRaw) ? "" : "Z"));
+    var sideRaw = (r[cSide] || "").trim().toLowerCase();
+    var side = /buy|long|bull/.test(sideRaw) ? "Buying"
+      : /sell|short|bear/.test(sideRaw) ? "Selling" : null;
+    var price = parseFloat(r[cPrice]);
+    var symbol = cSymbol >= 0
+      ? (r[cSymbol] || "BTCUSDT").trim().toUpperCase() : "BTCUSDT";
+    if (!(ts > 0) || !side || !(price > 0) ||
+        !/^[A-Z0-9]{5,20}$/.test(symbol)) { invalid++; return; }
+    var sig = cSignals >= 0 ? parseInt(r[cSignals], 10) : null;
+    alerts.push({
+      id: "csv-" + simpleHash(ts + "|" + side + "|" + price +
+        "|" + symbol),
+      ts: ts, side: side, price: price, symbol: symbol,
+      signals: isFinite(sig) ? sig : null, bandPct: null,
+      flow15: null, flow60: null, volX: null, risk: null,
+      note: cNote >= 0 ? (r[cNote] || "").trim()
+        : "Imported from CSV (external signal source).",
+      outcome: null });
+  });
+  return { alerts: alerts, invalid: invalid, error: null };
+}
+
+function summarize(alerts){
+  function priceAt(a, key){ return outcomePrices(a)[key]; }
+  var fin = alerts.filter(function(a){ return priceAt(a, "h4") > 0; });
+  var pend = alerts.length - fin.length;
+  var hits = fin.filter(function(a){
+    return isHit(a.side, a.price, priceAt(a, "h4")); }).length;
+  var prof = fin.filter(function(a){
+    return isProfitable(a.side, a.price, priceAt(a, "h4")); }).length;
+  var nets = fin.map(function(a){
+    return netPct(a.side, a.price, priceAt(a, "h4")); });
+  var days = {};
+  fin.forEach(function(a){ days[utcDay(a.ts)] = true; });
+  var bySide = {};
+  ["Selling","Buying"].forEach(function(side){
+    var s = fin.filter(function(a){ return a.side === side; });
+    var h = s.filter(function(a){
+      return isHit(a.side, a.price, priceAt(a, "h4")); }).length;
+    bySide[side] = { n: s.length, hits: h,
+      hitRate: s.length ? h / s.length : null,
+      ci: wilson(h, s.length),
+      meanNet: mean(s.map(function(a){
+        return netPct(a.side, a.price, priceAt(a, "h4")); })) };
+  });
+  // Per-horizon diagnostic profile (verdict uses primary +4h only).
+  var byHorizon = {};
+  HORIZONS.forEach(function(hz){
+    var s = alerts.filter(function(a){ return priceAt(a, hz.key) > 0; });
+    var h = s.filter(function(a){
+      return isHit(a.side, a.price, priceAt(a, hz.key)); }).length;
+    var hn = s.map(function(a){
+      return netPct(a.side, a.price, priceAt(a, hz.key)); });
+    byHorizon[hz.key] = { label: hz.label, primary: !!hz.primary,
+      n: s.length, hits: h,
+      hitRate: s.length ? h / s.length : null,
+      ci: wilson(h, s.length),
+      profitable: s.filter(function(a){
+        return isProfitable(a.side, a.price, priceAt(a, hz.key));
+      }).length,
+      meanNet: mean(hn), medianNet: median(hn) };
+  });
+  // Overlapping outcome windows => dependent observations.
+  var sorted = fin.slice().sort(function(a,b){ return a.ts - b.ts; });
+  var overlaps = 0;
+  for (var i = 1; i < sorted.length; i++){
+    if (sorted[i].ts - sorted[i-1].ts < HORIZON_MS) overlaps++;
+  }
+  // Range-band coverage (only where band + 24h price both recorded).
+  var banded = alerts.filter(function(a){
+    return a.bandPct > 0 && priceAt(a, "h24") > 0; });
+  var inside = banded.filter(function(a){
+    return Math.abs(changePct(a.price, priceAt(a, "h24"))) <= a.bandPct;
+  }).length;
+  return {
+    total: alerts.length, finalized: fin.length, pending: pend,
+    hits: hits, profitable: prof,
+    hitRate: fin.length ? hits / fin.length : null,
+    ci: wilson(hits, fin.length),
+    meanNet: mean(nets), medianNet: median(nets),
+    independentDays: Object.keys(days).length,
+    episodes: episodeCount(fin),
+    context: contextStats(alerts),
+    bySide: bySide, byHorizon: byHorizon, overlaps: overlaps,
+    bandN: banded.length, bandInside: inside,
+    bandCoverage: banded.length ? inside / banded.length : null
+  };
+}
+
+/* Import merge: predictions are immutable. A known alert is never
+   overwritten; the only permitted completion is filling in horizon
+   outcome prices that are still missing. An existing horizon price
+   is never replaced, even by a different imported value. */
+function mergeAlerts(existing, incoming){
+  var byId = {};
+  existing.forEach(function(a){ byId[a.id] = a; });
+  var added = 0, completed = 0, skipped = 0;
+  incoming.forEach(function(a){
+    var ok = a && typeof a.ts === "number" && a.price > 0 &&
+      (a.side === "Selling" || a.side === "Buying") && a.id;
+    if (!ok) { skipped++; return; }
+    var cur = byId[a.id];
+    if (!cur) { existing.push(a); byId[a.id] = a; added++; return; }
+    var curP = outcomePrices(cur), incP = outcomePrices(a);
+    var filled = 0;
+    HORIZONS.forEach(function(h){
+      if (!(curP[h.key] > 0) && incP[h.key] > 0) filled++;
+    });
+    // Auto-fetched context may also be completed; hand-recorded
+    // prediction fields (side, price, signals, flow, risk) never are.
+    var ctxKeys = ["pre1hPrice","pre4hPrice","windowHigh","windowLow"];
+    var ctxFilled = 0;
+    if (a.context) ctxKeys.forEach(function(k){
+      if (!(cur.context && cur.context[k] > 0) && a.context[k] > 0)
+        ctxFilled++;
+    });
+    if (!filled && !ctxFilled) { skipped++; return; }
+    if (ctxFilled) {
+      if (!cur.context) cur.context = {};
+      ctxKeys.forEach(function(k){
+        if (!(cur.context[k] > 0) && a.context[k] > 0)
+          cur.context[k] = a.context[k];
+      });
+    }
+    if (filled) {
+      if (!cur.outcome) cur.outcome = { source: "import" };
+      if (!cur.outcome.prices) cur.outcome.prices = {};
+      HORIZONS.forEach(function(h){
+        if (!(curP[h.key] > 0) && incP[h.key] > 0)
+          cur.outcome.prices[h.key] = incP[h.key];
+      });
+      if (cur.outcome.prices.h4 > 0)
+        cur.outcome.price4h = cur.outcome.prices.h4;
+      if (cur.outcome.prices.h24 > 0)
+        cur.outcome.price24h = cur.outcome.prices.h24;
+    }
+    completed++;
+  });
+  return { added: added, completed: completed, skipped: skipped };
+}
+
+function verdict(s){
+  if (s.finalized === 0) return {
+    cls: "verdict-wait", title: "NO FINALIZED ALERTS YET",
+    detail: "Log alerts as they trigger, then finalize each outcome at +4h. " +
+      "Until then there is nothing to evaluate — trade call stays ABORT." };
+  if (s.finalized < 30 || s.independentDays < 10) return {
+    cls: "verdict-wait", title: "INSUFFICIENT EVIDENCE — KEEP LOGGING",
+    detail: s.finalized + " finalized alert(s) over " + s.independentDays +
+      " independent day(s). Minimum before judging: 30 finalized over 10 " +
+      "independent days; screening floor is 100 per side. Small samples " +
+      "flatter and mislead in equal measure — trade call stays ABORT." };
+  var ciAboveChance = s.ci[0] > 0.5;
+  var netPositive = s.meanNet !== null && s.meanNet > 0;
+  if (ciAboveChance && netPositive) return {
+    cls: "verdict-promising", title: "PROMISING — NOT PROVEN",
+    detail: "Hit-rate confidence interval sits above coin-flip and mean " +
+      "net return after costs is positive. That earns an out-of-sample " +
+      "test on fresh data with frozen rules — not a live trade call." };
+  return {
+    cls: "verdict-abort", title: "NO EDGE SHOWN — ABORT REMAINS CORRECT",
+    detail: "On finalized outcomes after costs, following the flow does " +
+      "not beat chance and/or does not beat doing nothing. That is a " +
+      "useful, honest result: the rule has not earned a trade call." };
+}
+</script>
+<script>
+"use strict";
+/* ============ App: state, rendering, actions ============ */
+var STORE_KEY = "guardial_sovereign_eval_v1";
+var state = loadState();
+
+function seedAlerts(){
+  /* Four real example alerts recorded from GUARDIAL Sovereign in
+     December 2026, outcomes finalized from Binance public candle
+     closes. They are demo data: Clear all removes them. */
+  function a(id, y, mo, d, h, mi, price, prices, context){
+    var outcome = { prices: prices, source: "binance",
+      finalizedAtUtc: "2026-12-15T12:36:17Z" };
+    if (prices.h4 > 0) outcome.price4h = prices.h4;
+    if (prices.h24 > 0) outcome.price24h = prices.h24;
+    return { id: id, ts: Date.UTC(y, mo - 1, d, h, mi),
+      side: "Selling", price: price, symbol: "BTCUSDT",
+      signals: null, bandPct: null,
+      flow15: null, flow60: null, volX: null, risk: null,
+      note: "Real example alert from GUARDIAL Sovereign (Dec 2026). " +
+        "Outcomes finalized from Binance public candle closes.",
+      context: context, outcome: outcome };
+  }
+  return [
+    a("seed-2026121546", 2026,12,15,4,6, 45031.51,
+      { m15:44892.09, h1:44728.33, h4:44130.62 },
+      { pre1hPrice:45346.20, pre4hPrice:45903.01 }),
+    a("seed-202612142257", 2026,12,14,22,57, 45172.20,
+      { m15:45401.48, h1:45750.84, h4:45307.16 },
+      { pre1hPrice:46420.33, pre4hPrice:46766.47 }),
+    a("seed-202612131011", 2026,12,13,10,11, 47945.21,
+      { m15:47887.56, h1:47690.55, h4:47876.00, h24:46926.74 },
+      { pre1hPrice:48253.43, pre4hPrice:48469.62 }),
+    a("seed-202612122315", 2026,12,12,23,15, 47484.81,
+      { m15:47567.32, h1:47653.43, h4:48009.74, h24:47742.56 },
+      { pre1hPrice:48013.49, pre4hPrice:47735.52 })
+  ];
+}
+function loadState(){
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    if (raw) { var s = JSON.parse(raw);
+      if (s && Array.isArray(s.alerts)) return s; }
+  } catch(e) {}
+  return { seeded: true, seededFresh: true, alerts: seedAlerts() };
+}
+function saveState(){
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  catch(e) { msg("dataMsg", "Could not save to browser storage: " + e.message); }
+  idbPut(state);
+}
+/* IndexedDB mirror: a second copy so a cleared/corrupt localStorage
+   does not silently erase the log. Best-effort; failures are ignored
+   because localStorage + exports remain the primary record. */
+function idbOpen(){
+  return new Promise(function(resolve, reject){
+    if (!window.indexedDB) { reject(new Error("no indexedDB")); return; }
+    var req = indexedDB.open("guardial-sovereign-eval", 1);
+    req.onupgradeneeded = function(){
+      req.result.createObjectStore("kv");
+    };
+    req.onsuccess = function(){ resolve(req.result); };
+    req.onerror = function(){ reject(req.error); };
+  });
+}
+function idbPut(value){
+  idbOpen().then(function(db){
+    var tx = db.transaction("kv", "readwrite");
+    tx.objectStore("kv").put(JSON.stringify(value), STORE_KEY);
+  }).catch(function(){});
+}
+function idbGet(){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve, reject){
+      var req = db.transaction("kv", "readonly")
+        .objectStore("kv").get(STORE_KEY);
+      req.onsuccess = function(){ resolve(req.result || null); };
+      req.onerror = function(){ reject(req.error); };
+    });
+  });
+}
+function recoverFromIdb(){
+  if (!state.seededFresh) return;
+  idbGet().then(function(raw){
+    if (!raw) return;
+    var s = JSON.parse(raw);
+    if (s && Array.isArray(s.alerts) && s.alerts.length){
+      state = s; saveState(); render();
+      msg("dataMsg", "Recovered " + s.alerts.length +
+        " alert(s) from the IndexedDB mirror after local storage " +
+        "was empty. Export a backup to be safe.");
+    }
+  }).catch(function(){});
+}
+function requestPersistentStorage(){
+  if (navigator.storage && navigator.storage.persist)
+    navigator.storage.persist().catch(function(){});
+}
+function msg(id, text){ document.getElementById(id).textContent = text || ""; }
+function esc(s){ return String(s == null ? "" : s)
+  .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+  .replace(/"/g,"&quot;"); }
+function fmtPct(x, digits){
+  if (x === null || x === undefined || !isFinite(x)) return "—";
+  var d = digits === undefined ? 2 : digits;
+  return (x > 0 ? "+" : "") + x.toFixed(d) + "%";
+}
+function fmtPrice(x){
+  return x > 0 ? x.toLocaleString("en-US",
+    {minimumFractionDigits:2, maximumFractionDigits:2}) : "—";
+}
+function fmtTs(ts){
+  var d = new Date(ts);
+  function p(n){ return (n < 10 ? "0" : "") + n; }
+  return d.getUTCFullYear() + "-" + p(d.getUTCMonth()+1) + "-" +
+    p(d.getUTCDate()) + " " + p(d.getUTCHours()) + ":" +
+    p(d.getUTCMinutes()) + " UTC";
+}
+function contextLine(a){
+  var parts = [];
+  var c = a.context || {};
+  if (c.pre1hPrice > 0)
+    parts.push("pre-1h " + fmtPct(changePct(c.pre1hPrice, a.price)));
+  if (c.pre4hPrice > 0)
+    parts.push("pre-4h " + fmtPct(changePct(c.pre4hPrice, a.price)));
+  if (c.windowHigh > 0 && c.windowLow > 0) {
+    var up = changePct(a.price, c.windowHigh);
+    var down = changePct(a.price, c.windowLow);
+    var mfe = a.side === "Selling" ? -down : up;
+    var mae = a.side === "Selling" ? up : -down;
+    parts.push("best in 4h " + fmtPct(mfe) +
+      " · worst " + fmtPct(-mae));
+  }
+  var sig = [];
+  if (a.flow15 !== null && a.flow15 !== undefined)
+    sig.push("flow15 " + a.flow15 + "%");
+  if (a.flow60 !== null && a.flow60 !== undefined)
+    sig.push("flow60 " + a.flow60 + "%");
+  if (a.volX !== null && a.volX !== undefined)
+    sig.push("vol " + a.volX + "×");
+  if (a.risk) sig.push("risk " + esc(a.risk));
+  var html = "";
+  if (parts.length)
+    html += "<div class='small'>" + parts.join(" · ") + "</div>";
+  if (sig.length)
+    html += "<div class='small'>" + sig.join(" · ") + "</div>";
+  return html;
+}
+function newId(){
+  return "a-" + Date.now().toString(36) + "-" +
+    Math.random().toString(36).slice(2, 8);
+}
+
+function render(){
+  var s = summarize(state.alerts);
+  var v = verdict(s);
+  var banner = document.getElementById("backupBanner");
+  if (banner) {
+    var due = backupDue(state, Date.now());
+    banner.style.display = due ? "" : "none";
+    if (due) document.getElementById("backupInfo").textContent =
+      state.lastExportAtMs
+        ? "Last export: " +
+          new Date(state.lastExportAtMs).toISOString().slice(0,10) +
+          " · " + state.alerts.length + " alert(s) logged"
+        : "No backup exported yet · " + state.alerts.length +
+          " alert(s) logged";
+  }
+  var vEl = document.getElementById("verdict");
+  vEl.textContent = v.title; vEl.className = v.cls;
+  document.getElementById("verdictDetail").textContent = v.detail;
+
+  function stat(k, val, d){
+    return '<div class="stat"><div class="k">' + k + '</div>' +
+      '<div class="v">' + val + '</div><div class="d">' + d + '</div></div>';
+  }
+  function sideStat(side){
+    var b = s.bySide[side];
+    if (!b.n) return stat(side + " alerts", "0", "none finalized yet");
+    return stat(side + " alerts", b.hits + "/" + b.n,
+      "hit " + Math.round(b.hitRate*100) + "% · CI " +
+      Math.round(b.ci[0]*100) + "–" + Math.round(b.ci[1]*100) +
+      "% · mean net " + fmtPct(b.meanNet));
+  }
+  document.getElementById("stats").innerHTML =
+    stat("Finalized", s.finalized, s.pending + " pending · " +
+      s.total + " logged") +
+    stat("Independent days", s.independentDays,
+      "distinct UTC days, finalized") +
+    stat("Hit rate", s.hitRate === null ? "—" :
+      Math.round(s.hitRate*100) + "%",
+      s.finalized ? "95% CI " + Math.round(s.ci[0]*100) + "–" +
+        Math.round(s.ci[1]*100) + "% (coin flip = 50%)" :
+        "no finalized alerts") +
+    stat("Profitable after costs", s.finalized ?
+      s.profitable + "/" + s.finalized : "—",
+      "favourable move beat 0.22% costs") +
+    stat("Mean net / alert", fmtPct(s.meanNet),
+      "following every alert, after costs") +
+    stat("Median net / alert", fmtPct(s.medianNet),
+      "typical alert, after costs") +
+    sideStat("Selling") + sideStat("Buying");
+
+  document.getElementById("baselineNote").textContent = s.finalized ?
+    "Baselines: always-abstain (ABORT) = 0.00% per alert. Following " +
+    "every finalized alert net of costs = " + fmtPct(s.meanNet) +
+    " mean per alert. Beating abstention is the bar — not beating zero " +
+    "before costs." :
+    "Baselines once alerts finalize: always-abstain (ABORT) = 0.00% " +
+    "per alert; coin-flip hit rate = 50%. A rule must beat both, " +
+    "after costs, to earn anything.";
+  document.getElementById("overlapNote").textContent = s.overlaps ?
+    "Dependence warning: " + s.overlaps + " finalized alert(s) fall " +
+    "within 4h of the previous alert, so their outcome windows overlap. " +
+    "Effective sample size is smaller than the alert count; treat the " +
+    "confidence interval as optimistic." : "";
+  document.getElementById("rangeNote").textContent = s.bandN ?
+    "Range band: price stayed inside the recorded ±band after 24h in " +
+    s.bandInside + "/" + s.bandN + " cases (" +
+    Math.round(s.bandCoverage*100) + "% observed coverage). Compare " +
+    "against what “likely range” is claimed to mean — define that " +
+    "level before judging calibration." :
+    "Range band: record the ±% band with each alert and finalize the " +
+    "+24h horizon to measure coverage. No coverage data yet.";
+
+  document.getElementById("horizonRows").innerHTML =
+    HORIZONS.map(function(hz){
+      var h = s.byHorizon[hz.key];
+      return "<tr><td class='l'>" + hz.label +
+        (hz.primary ? " (primary)" : "") + "</td><td>" + h.n +
+        "</td><td>" + (h.n ? h.hits + "/" + h.n : "—") + "</td><td>" +
+        (h.n ? Math.round(h.hitRate*100) + "% (" +
+          Math.round(h.ci[0]*100) + "–" + Math.round(h.ci[1]*100) +
+          "%)" : "—") + "</td><td>" +
+        (h.n ? h.profitable + "/" + h.n : "—") +
+        "</td><td class='" +
+        (h.meanNet === null ? "" : h.meanNet >= 0 ? "pos" : "neg") +
+        "'>" + fmtPct(h.meanNet) + "</td><td class='" +
+        (h.medianNet === null ? "" : h.medianNet >= 0 ? "pos" : "neg") +
+        "'>" + fmtPct(h.medianNet) + "</td></tr>";
+    }).join("");
+
+  document.getElementById("progressNote").textContent =
+    "Progress to a verdict: " + s.finalized + "/30 finalized alerts, " +
+    s.independentDays + "/10 independent days, " + s.episodes +
+    " episode(s) (alerts chained by <4h gaps count once), " +
+    "Selling " + s.bySide.Selling.n + "/100, Buying " +
+    s.bySide.Buying.n + "/100 (screening floor per side). " +
+    "Detecting a true 65% hit rate needs roughly " +
+    alertsNeeded(0.65) + " independent alerts; 60% needs roughly " +
+    alertsNeeded(0.60) + ". Clustered alerts count for less.";
+
+  var ctxParts = [];
+  ["Selling","Buying"].forEach(function(side){
+    var c = s.context[side];
+    if (c.pre4hN) ctxParts.push(side + " alerts fired after a mean " +
+      fmtPct(c.meanPre4h) + " move in the prior 4h (" +
+      fmtPct(c.meanPre1h) + " in the prior 1h, n=" + c.pre4hN + ")");
+    if (c.excN) ctxParts.push(side + " mean best excursion inside " +
+      "+4h " + fmtPct(c.meanMfe) + " vs worst " +
+      fmtPct(-c.meanMae) + " (n=" + c.excN + ")");
+  });
+  document.getElementById("contextNote").textContent = ctxParts.length
+    ? "Alert context (auto-fetched, never hand-typed): " +
+      ctxParts.join("; ") + ". If alerts systematically fire after " +
+      "the move, continuation is the wrong expectation and " +
+      "exhaustion becomes the hypothesis to test — on fresh data."
+    : "Alert context (pre-alert move, best/worst excursion inside " +
+      "+4h) fills in automatically when alerts are finalized.";
+
+  renderBaseRate(s);
+
+  var sorted = state.alerts.slice().sort(function(a,b){ return b.ts - a.ts; });
+  var byTime = state.alerts.slice().sort(function(a,b){ return a.ts - b.ts; });
+  var overlapIds = {};
+  for (var i = 1; i < byTime.length; i++){
+    if (byTime[i].ts - byTime[i-1].ts < HORIZON_MS)
+      overlapIds[byTime[i].id] = true;
+  }
+  var now = Date.now();
+  document.getElementById("alertRows").innerHTML = sorted.map(function(a){
+    var prices = outcomePrices(a);
+    var fin = prices.h4 > 0;
+    var due = hasDueWork(a);
+    var gross = fin ? favourablePct(a.side, a.price, prices.h4) : null;
+    var net = fin ? netPct(a.side, a.price, prices.h4) : null;
+    var result = !fin ? '<span class="badge b-pend">pending</span>' :
+      (isProfitable(a.side, a.price, prices.h4)
+        ? '<span class="badge b-hit">hit · profitable</span>'
+        : isHit(a.side, a.price, prices.h4)
+          ? '<span class="badge b-hit">hit · costs ate it</span>'
+          : '<span class="badge b-miss">miss</span>');
+    var recorded = HORIZONS.filter(function(h){
+      return prices[h.key] > 0; })
+      .map(function(h){ return h.label; }).join(" ");
+    var status = recorded
+      ? "recorded " + recorded +
+        (a.outcome && a.outcome.source
+          ? " (" + esc(a.outcome.source) + ")" : "")
+      : due ? "ready to finalize"
+      : "waiting for +15m (" + fmtTs(a.ts + HORIZONS[0].ms) + ")";
+    if (overlapIds[a.id])
+      status += ' <span class="badge b-overlap">overlaps prev</span>';
+    var action = due
+      ? '<button class="small" data-finalize="' + esc(a.id) +
+        '">Finalize</button>'
+      : "";
+    return "<tr><td class='l'>" + fmtTs(a.ts) +
+      (a.note ? "<div class='small'>" + esc(a.note) + "</div>" : "") +
+      contextLine(a) +
+      "</td><td class='l'><span class='badge " +
+      (a.side === "Selling" ? "b-sell" : "b-buy") + "'>" + a.side +
+      "</span> <span class='small'>" + esc(a.symbol || "BTCUSDT") +
+      "</span></td><td>" + fmtPrice(a.price) + "</td><td>" +
+      (a.signals === null || a.signals === undefined ? "—" : a.signals + "/5") +
+      "</td><td class='l'>" + status + "</td><td>" +
+      (fin ? fmtPrice(prices.h4) : "—") + "</td><td class='" +
+      (gross === null ? "" : gross >= 0 ? "pos" : "neg") + "'>" +
+      fmtPct(gross) + "</td><td class='" +
+      (net === null ? "" : net >= 0 ? "pos" : "neg") + "'>" +
+      fmtPct(net) + "</td><td class='l'>" + result + "</td><td>" +
+      action + "</td></tr>";
+  }).join("") || "<tr><td class='l' colspan='10'>No alerts logged yet.</td></tr>";
+
+  Array.prototype.forEach.call(
+    document.querySelectorAll("[data-finalize]"), function(btn){
+      btn.addEventListener("click", function(){
+        finalizeAlert(btn.getAttribute("data-finalize"));
+      });
+    });
+}
+
+/* ---- Finalize outcome: Binance public klines, manual fallback ---- */
+function fetchKlines(startMs, interval, limit, symbol){
+  var hosts = ["https://data-api.binance.vision",
+               "https://api.binance.com"];
+  function attempt(i){
+    var url = hosts[i] + "/api/v3/klines?symbol=" +
+      (symbol || "BTCUSDT") + "&interval=" +
+      interval + "&startTime=" + startMs + "&limit=" + limit;
+    return fetch(url).then(function(r){
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function(rows){
+      if (!rows || !rows.length) throw new Error("no candles returned");
+      return rows;
+    }).catch(function(err){
+      if (i + 1 < hosts.length) return attempt(i + 1);
+      throw err;
+    });
+  }
+  return attempt(0);
+}
+function candleCloseAt(targetMs, symbol){
+  var start = Math.floor(targetMs / 60000) * 60000;
+  return fetchKlines(start, "1m", 1, symbol).then(function(rows){
+    if (rows[0][0] !== start)
+      throw new Error("candle open time mismatch");
+    var close = parseFloat(rows[0][4]);
+    if (!(close > 0)) throw new Error("bad candle close");
+    return close;
+  });
+}
+function windowExtremes(a){
+  var start = Math.floor(a.ts / 60000) * 60000;
+  return fetchKlines(start, "1m", 241, a.symbol).then(function(rows){
+    if (rows[0][0] !== start)
+      throw new Error("candle open time mismatch");
+    var hi = -Infinity, lo = Infinity, seen = 0;
+    rows.forEach(function(r){
+      if (r[0] >= start && r[0] <= start + HORIZON_MS) {
+        hi = Math.max(hi, parseFloat(r[2]));
+        lo = Math.min(lo, parseFloat(r[3]));
+        seen++;
+      }
+    });
+    if (!seen || !(hi > 0) || !(lo > 0))
+      throw new Error("bad window extremes");
+    return { windowHigh: hi, windowLow: lo };
+  });
+}
+function dueMissingHorizons(a){
+  var now = Date.now(), p = outcomePrices(a);
+  return HORIZONS.filter(function(h){
+    return !(p[h.key] > 0) && now >= a.ts + h.ms;
+  });
+}
+function dueMissingContext(a){
+  var now = Date.now(), c = a.context || {}, due = [];
+  if (!(c.pre1hPrice > 0) && now >= a.ts) due.push("pre1hPrice");
+  if (!(c.pre4hPrice > 0) && now >= a.ts) due.push("pre4hPrice");
+  if (!(c.windowHigh > 0) && now >= a.ts + HORIZON_MS)
+    due.push("window");
+  return due;
+}
+function hasDueWork(a){
+  return dueMissingHorizons(a).length > 0 ||
+    dueMissingContext(a).length > 0;
+}
+function fetchOutcome(a){
+  var due = dueMissingHorizons(a);
+  var prices = outcomePrices(a);
+  var context = {};
+  ["pre1hPrice","pre4hPrice","windowHigh","windowLow"]
+    .forEach(function(k){
+      if (a.context && a.context[k] > 0) context[k] = a.context[k];
+    });
+  var fetched = [], failed = [];
+  var jobs = due.map(function(h){
+    return function(){
+      return candleCloseAt(a.ts + h.ms, a.symbol).then(function(close){
+        prices[h.key] = close; fetched.push(h.key);
+      }).catch(function(){ failed.push(h.key); });
+    };
+  });
+  dueMissingContext(a).forEach(function(k){
+    if (k === "window") jobs.push(function(){
+      return windowExtremes(a).then(function(ext){
+        context.windowHigh = ext.windowHigh;
+        context.windowLow = ext.windowLow;
+        fetched.push("window");
+      }).catch(function(){ failed.push("window"); });
+    });
+    else jobs.push(function(){
+      var offset = k === "pre1hPrice" ? 3600000 : HORIZON_MS;
+      return candleCloseAt(a.ts - offset, a.symbol).then(function(close){
+        context[k] = close; fetched.push(k);
+      }).catch(function(){ failed.push(k); });
+    });
+  });
+  function next(i){
+    if (i >= jobs.length){
+      var outcome = { prices: prices,
+        finalizedAtUtc: new Date().toISOString(), source: "binance" };
+      if (prices.h4 > 0) outcome.price4h = prices.h4;
+      if (prices.h24 > 0) outcome.price24h = prices.h24;
+      return Promise.resolve({ outcome: outcome, context: context,
+        fetched: fetched, failed: failed });
+    }
+    return jobs[i]().then(function(){ return next(i + 1); });
+  }
+  return next(0);
+}
+function finalizeAlert(id){
+  var a = state.alerts.filter(function(x){ return x.id === id; })[0];
+  if (!a) return;
+  if (!hasDueWork(a)){
+    msg("dataMsg", "Nothing due yet for " + fmtTs(a.ts) +
+      " — horizons/context not yet due, or all recorded.");
+    return;
+  }
+  msg("dataMsg", "Fetching due outcomes and context from Binance " +
+    "public data…");
+  fetchOutcome(a).then(function(r){
+    a.outcome = r.outcome; a.context = r.context;
+    saveState(); render();
+    if (r.failed.indexOf("h4") >= 0 &&
+        !(outcomePrices(a).h4 > 0)) {
+      manualFinalize4h(a, "Binance fetch failed for the +4h candle.");
+      return;
+    }
+    msg("dataMsg", "Finalized " + fmtTs(a.ts) + ": " +
+      r.fetched.length + " item(s) recorded" +
+      (r.failed.length ? ", " + r.failed.length +
+        " failed (still pending, not estimated)" : "") + ".");
+  });
+}
+function manualFinalize4h(a, why){
+  var manual = window.prompt(
+    why + "\nEnter the BTCUSDT price at alert +4h (" +
+    fmtTs(a.ts + HORIZON_MS) + ") manually, or cancel:", "");
+  if (manual === null) { msg("dataMsg", "Manual finalization cancelled."); return; }
+  var p = parseFloat(manual);
+  if (!(p > 0)) { msg("dataMsg", "Invalid price — not finalized."); return; }
+  var prices = outcomePrices(a); prices.h4 = p;
+  a.outcome = { prices: prices, price4h: p,
+    price24h: prices.h24 > 0 ? prices.h24 : null,
+    finalizedAtUtc: new Date().toISOString(), source: "manual" };
+  saveState(); render();
+  msg("dataMsg", "Finalized +4h manually at " + fmtPrice(p) + ".");
+}
+
+document.getElementById("finalizeAllBtn")
+  .addEventListener("click", function(){
+    var ready = state.alerts.filter(hasDueWork)
+      .sort(function(a,b){ return a.ts - b.ts; });
+    if (!ready.length){
+      msg("dataMsg", "No pending outcomes or context are due yet.");
+      return;
+    }
+    var btn = document.getElementById("finalizeAllBtn");
+    btn.disabled = true;
+    var done = 0, failed = 0;
+    function next(i){
+      if (i >= ready.length){
+        btn.disabled = false;
+        saveState(); render();
+        msg("dataMsg", "Finalize-all complete: " + done +
+          " item(s) recorded, " + failed +
+          " failed (still pending, not estimated).");
+        return;
+      }
+      msg("dataMsg", "Finalizing alert " + (i+1) + " of " +
+        ready.length + " (" + fmtTs(ready[i].ts) + ")…");
+      fetchOutcome(ready[i]).then(function(r){
+        ready[i].outcome = r.outcome;
+        ready[i].context = r.context;
+        done += r.fetched.length; failed += r.failed.length;
+        saveState(); render(); next(i+1);
+      });
+    }
+    next(0);
+  });
+
+/* ---- Market base rate (trailing 30d of ordinary 4h windows) ---- */
+var BASE_KEY = "guardial_sovereign_baserate_v1";
+function loadBaseRate(){
+  try {
+    var raw = localStorage.getItem(BASE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return null;
+}
+function renderBaseRate(s){
+  var el = document.getElementById("baseRateNote");
+  var cached = loadBaseRate();
+  if (!cached || !cached.rate) {
+    el.textContent = "Market base rate: fetching trailing-30-day " +
+      "4h windows from Binance public data…";
+    return;
+  }
+  var r = cached.rate;
+  el.textContent = "Market base rate (trailing 30d, " + r.n +
+    " ordinary non-overlapping 4h windows, as of " +
+    cached.asOfUtc.slice(0,16).replace("T"," ") + " UTC): price " +
+    "fell in " + Math.round(r.pctDown*100) + "% of windows, rose in " +
+    Math.round(r.pctUp*100) + "%, mean change " +
+    fmtPct(r.meanChange) + ", mean |move| " +
+    r.meanAbsChange.toFixed(2) + "%. A Selling alert's hit rate " +
+    "must beat the " + Math.round(r.pctDown*100) + "% base rate of " +
+    "falling windows — not just 50% — and a Buying alert's must " +
+    "beat " + Math.round(r.pctUp*100) + "%.";
+}
+function refreshBaseRate(){
+  var cached = loadBaseRate();
+  if (cached && Date.now() - cached.fetchedAtMs < 6*3600*1000) return;
+  var start = Date.now() - 30*DAY_MS;
+  fetchKlines(start, "4h", 181).then(function(rows){
+    var rate = baseRate(rows.map(function(r){
+      return [parseFloat(r[1]), parseFloat(r[4])];
+    }));
+    if (!rate) return;
+    try {
+      localStorage.setItem(BASE_KEY, JSON.stringify({
+        rate: rate, fetchedAtMs: Date.now(),
+        asOfUtc: new Date().toISOString() }));
+    } catch(e) {}
+    render();
+  }).catch(function(){
+    var el = document.getElementById("baseRateNote");
+    if (el && !loadBaseRate())
+      el.textContent = "Market base rate: unavailable (Binance " +
+        "public fetch failed). Hit rates should still be judged " +
+        "against the market's own drift once this loads.";
+  });
+}
+
+/* ---- Add alert ---- */
+function parseUtcInput(v){
+  var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v || "");
+  if (!m) return null;
+  return Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5]);
+}
+function prefillNow(){
+  var d = new Date();
+  function p(n){ return (n < 10 ? "0" : "") + n; }
+  document.getElementById("fTs").value =
+    d.getUTCFullYear() + "-" + p(d.getUTCMonth()+1) + "-" +
+    p(d.getUTCDate()) + "T" + p(d.getUTCHours()) + ":" +
+    p(d.getUTCMinutes());
+}
+document.getElementById("addBtn").addEventListener("click", function(){
+  var ts = parseUtcInput(document.getElementById("fTs").value);
+  var side = document.getElementById("fSide").value;
+  var price = parseFloat(document.getElementById("fPrice").value);
+  var sigRaw = document.getElementById("fSignals").value;
+  var bandRaw = document.getElementById("fBand").value;
+  var note = document.getElementById("fNote").value.trim();
+  if (ts === null) { msg("addMsg", "Enter the alert time (UTC)."); return; }
+  if (ts > Date.now() + 60000) {
+    msg("addMsg", "Alert time is in the future — check UTC vs local time.");
+    return; }
+  if (!(price > 0)) { msg("addMsg", "Enter the price at alert."); return; }
+  var signals = sigRaw === "" ? null : parseInt(sigRaw, 10);
+  if (signals !== null && !(signals >= 0 && signals <= 5)) {
+    msg("addMsg", "Signals agreeing must be 0–5 or blank."); return; }
+  var band = bandRaw === "" ? null : parseFloat(bandRaw);
+  if (band !== null && !(band > 0)) {
+    msg("addMsg", "Band must be a positive % or blank."); return; }
+  function optNum(id){
+    var v = document.getElementById(id).value;
+    if (v === "") return null;
+    var n = parseFloat(v);
+    return isFinite(n) ? n : null;
+  }
+  var symbol = currentSymbol();
+  if (!symbol) {
+    msg("addMsg", "Enter a valid Binance Spot symbol (e.g. BTCUSDT).");
+    return; }
+  state.alerts.push({ id: newId(), ts: ts, side: side, price: price,
+    symbol: symbol, signals: signals, bandPct: band,
+    flow15: optNum("fFlow15"), flow60: optNum("fFlow60"),
+    volX: optNum("fVolX"),
+    risk: document.getElementById("fRisk").value || null,
+    note: note, outcome: null });
+  saveState(); render();
+  msg("addMsg", "Logged " + side + " alert at " + fmtTs(ts) +
+    ". Horizons come due at +15m, +1h, +4h and +24h.");
+  document.getElementById("fPrice").value = "";
+  document.getElementById("fNote").value = "";
+});
+
+/* ---- One-tap quick log (auto timestamp + price) ---- */
+function fetchTickerPrice(symbol){
+  var hosts = ["https://data-api.binance.vision",
+               "https://api.binance.com"];
+  function attempt(i){
+    return fetch(hosts[i] +
+      "/api/v3/ticker/price?symbol=" + (symbol || "BTCUSDT")).then(function(r){
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function(j){
+      var p = parseFloat(j.price);
+      if (!(p > 0)) throw new Error("bad ticker price");
+      return p;
+    }).catch(function(err){
+      if (i + 1 < hosts.length) return attempt(i + 1);
+      throw err;
+    });
+  }
+  return attempt(0);
+}
+function currentSymbol(){
+  var v = (document.getElementById("fSymbol").value || "BTCUSDT")
+    .trim().toUpperCase();
+  return /^[A-Z0-9]{5,20}$/.test(v) ? v : null;
+}
+function quickLog(side){
+  var symbol = currentSymbol();
+  if (!symbol) {
+    msg("quickMsg", "Enter a valid Binance Spot symbol first " +
+      "(e.g. BTCUSDT, ETHUSDT, SOLUSDT).");
+    return;
+  }
+  var btnS = document.getElementById("quickSellBtn");
+  var btnB = document.getElementById("quickBuyBtn");
+  btnS.disabled = true; btnB.disabled = true;
+  msg("quickMsg", "Fetching current " + symbol + " price…");
+  fetchTickerPrice(symbol).then(function(price){
+    var now = Date.now();
+    state.alerts.push({ id: newId(), ts: now, side: side,
+      price: price, symbol: symbol, signals: null, bandPct: null,
+      flow15: null, flow60: null, volX: null, risk: null,
+      note: "Quick-logged at trigger time (price auto-fetched).",
+      outcome: null });
+    saveState(); render();
+    msg("quickMsg", "Logged " + side + " " + symbol + " alert at " +
+      fmtTs(now) + ", price " + fmtPrice(price) +
+      ". Horizons come due at +15m, +1h, +4h and +24h.");
+  }).catch(function(err){
+    msg("quickMsg", "Price fetch failed (" + err.message +
+      "). Check the symbol, or use the form below.");
+  }).then(function(){ btnS.disabled = false; btnB.disabled = false; });
+}
+document.getElementById("quickSellBtn")
+  .addEventListener("click", function(){ quickLog("Selling"); });
+document.getElementById("quickBuyBtn")
+  .addEventListener("click", function(){ quickLog("Buying"); });
+
+/* ---- Shareable verdict ---- */
+document.getElementById("copyVerdictBtn")
+  .addEventListener("click", function(){
+    var s = summarize(state.alerts), v = verdict(s);
+    var text = verdictSummaryText(s, v);
+    function done(){ msg("shareMsg", "Verdict summary copied."); }
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(text).then(done, function(){
+        window.prompt("Copy the verdict summary:", text);
+      });
+    else window.prompt("Copy the verdict summary:", text);
+  });
+document.getElementById("cardVerdictBtn")
+  .addEventListener("click", function(){
+    var s = summarize(state.alerts), v = verdict(s);
+    var c = document.createElement("canvas");
+    c.width = 1200; c.height = 630;
+    var x = c.getContext("2d");
+    x.fillStyle = "#160b2e"; x.fillRect(0, 0, 1200, 630);
+    x.fillStyle = "#1f1240";
+    x.beginPath(); x.roundRect(48, 48, 1104, 534, 28); x.fill();
+    x.strokeStyle = "#3a2670"; x.lineWidth = 2; x.stroke();
+    x.fillStyle = "#a78bfa";
+    x.font = "bold 36px system-ui, sans-serif";
+    x.fillText("GUARDIAL SOVEREIGN — ALERT EVALUATION", 96, 140);
+    x.fillStyle = v.cls === "verdict-promising" ? "#3ddc97"
+      : v.cls === "verdict-abort" ? "#ff6b8a" : "#ffc857";
+    x.font = "bold 54px system-ui, sans-serif";
+    x.fillText(v.title, 96, 220);
+    x.fillStyle = "#ece7ff";
+    x.font = "32px system-ui, sans-serif";
+    var lines = verdictSummaryText(s, v).split("\n").slice(2, 6);
+    lines.forEach(function(ln, i){ x.fillText(ln, 96, 300 + i * 52); });
+    x.fillStyle = "#8b7cc4";
+    x.font = "26px system-ui, sans-serif";
+    x.fillText("ABORT until a rule proves itself after costs · " +
+      "paper only · not financial advice", 96, 545);
+    var a = document.createElement("a");
+    a.href = c.toDataURL("image/png");
+    a.download = "guardial-sovereign-verdict.png";
+    document.body.appendChild(a); a.click(); a.remove();
+    msg("shareMsg", "Verdict card downloaded.");
+  });
+
+/* ---- Export / import / clear ---- */
+function download(name, text, type){
+  var blob = new Blob([text], {type: type});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function markExported(){
+  state.lastExportAtMs = Date.now();
+  state.exportedAlertCount = state.alerts.length;
+  saveState(); render();
+}
+document.getElementById("exportJson").addEventListener("click", function(){
+  download("guardial-sovereign-eval-log.json",
+    JSON.stringify({ exportedAtUtc: new Date().toISOString(),
+      alerts: state.alerts }, null, 2), "application/json");
+  markExported();
+  msg("dataMsg", "Exported " + state.alerts.length + " alert(s) as JSON.");
+});
+document.getElementById("backupNowBtn").addEventListener("click", function(){
+  document.getElementById("exportJson").click();
+});
+document.getElementById("exportCsv").addEventListener("click", function(){
+  function cell(x){
+    x = x === null || x === undefined ? "" : String(x);
+    return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x;
+  }
+  var rows = [["id","alert_utc","side","symbol","price","signals_agreeing",
+    "band_pct","flow15_pct","flow60_pct","volume_x","risk",
+    "pre1h_change_pct","pre4h_change_pct",
+    "window_high","window_low","status_4h",
+    "price_15m","net_15m_pct","price_1h","net_1h_pct",
+    "price_4h","net_4h_pct","price_24h","net_24h_pct",
+    "hit_4h","profitable_4h_after_costs","note"]];
+  state.alerts.slice().sort(function(a,b){ return a.ts - b.ts; })
+    .forEach(function(a){
+      var p = outcomePrices(a);
+      var c = a.context || {};
+      function netAt(key){
+        return p[key] > 0
+          ? netPct(a.side, a.price, p[key]).toFixed(4) : "";
+      }
+      rows.push([a.id, new Date(a.ts).toISOString(), a.side,
+        a.symbol || "BTCUSDT", a.price,
+        a.signals, a.bandPct, a.flow15, a.flow60, a.volX, a.risk,
+        c.pre1hPrice > 0
+          ? changePct(c.pre1hPrice, a.price).toFixed(4) : "",
+        c.pre4hPrice > 0
+          ? changePct(c.pre4hPrice, a.price).toFixed(4) : "",
+        c.windowHigh || "", c.windowLow || "",
+        p.h4 > 0 ? "finalized" : "pending",
+        p.m15 || "", netAt("m15"), p.h1 || "", netAt("h1"),
+        p.h4 || "", netAt("h4"), p.h24 || "", netAt("h24"),
+        p.h4 > 0 ? isHit(a.side, a.price, p.h4) : "",
+        p.h4 > 0 ? isProfitable(a.side, a.price, p.h4) : "",
+        a.note || ""]);
+    });
+  download("guardial-sovereign-eval-log.csv",
+    rows.map(function(r){ return r.map(cell).join(","); }).join("\n"),
+    "text/csv");
+  msg("dataMsg", "Exported " + state.alerts.length + " alert(s) as CSV.");
+});
+document.getElementById("importFile").addEventListener("change", function(ev){
+  var file = ev.target.files[0];
+  if (!file) return;
+  file.text().then(function(text){
+    var data = JSON.parse(text);
+    var incoming = Array.isArray(data) ? data : data.alerts;
+    if (!Array.isArray(incoming)) throw new Error("no alerts array found");
+    incoming.forEach(function(a){ if (a && !a.id) a.id = newId(); });
+    var r = mergeAlerts(state.alerts, incoming);
+    saveState(); render();
+    msg("dataMsg", "Import complete: " + r.added + " added, " +
+      r.completed + " pending alert(s) finalized from import, " +
+      r.skipped + " skipped (duplicates, conflicts, or invalid). " +
+      "Recorded predictions are never overwritten.");
+  }).catch(function(err){
+    msg("dataMsg", "Import failed: " + err.message);
+  });
+  ev.target.value = "";
+});
+document.getElementById("importCsvFile")
+  .addEventListener("change", function(ev){
+    var file = ev.target.files[0];
+    if (!file) return;
+    file.text().then(function(text){
+      var parsed = parseAlertsCsv(text);
+      if (parsed.error) throw new Error(parsed.error);
+      var r = mergeAlerts(state.alerts, parsed.alerts);
+      saveState(); render();
+      msg("dataMsg", "CSV import complete: " + r.added +
+        " alert(s) added, " + r.completed + " completed, " +
+        r.skipped + " skipped (duplicates), " + parsed.invalid +
+        " invalid row(s). Finalize outcomes to evaluate them.");
+    }).catch(function(err){
+      msg("dataMsg", "CSV import failed: " + err.message);
+    });
+    ev.target.value = "";
+  });
+document.getElementById("reportBtn").addEventListener("click", function(){
+  download("guardial-sovereign-track-record.html",
+    buildReportHtml(state.alerts, new Date().toISOString()),
+    "text/html");
+  msg("dataMsg", "Track-record report downloaded — a standalone " +
+    "page with every alert, outcome, method and limit. Host it or " +
+    "send it as proof.");
+});
+document.getElementById("badgeBtn").addEventListener("click", function(){
+  var s = summarize(state.alerts), v = verdict(s);
+  download("guardial-sovereign-badge.svg",
+    buildBadgeSvg(s, v), "image/svg+xml");
+  msg("dataMsg", "Verdict badge downloaded (SVG). It shows the " +
+    "verdict and the sample behind it — uncertainty included.");
+});
+document.getElementById("clearBtn").addEventListener("click", function(){
+  if (!window.confirm("Clear ALL logged alerts? Export first if you " +
+      "want to keep them. This cannot be undone."))
+    return;
+  state = { seeded: true, alerts: [] };
+  saveState(); render();
+  msg("dataMsg", "Log cleared.");
+});
+
+/* ---- Self-tests (pure maths; run on load) ---- */
+function runSelfTests(){
+  function approx(a, b, eps){ return Math.abs(a - b) <= (eps || 0.001); }
+  var ci24 = wilson(2, 4);
+  var tests = [
+    ["wilson 2/4 ≈ [15%, 85%]", approx(ci24[0], 0.15, 0.01) &&
+      approx(ci24[1], 0.85, 0.01)],
+    ["wilson 0/0 = [0,1]", wilson(0,0)[0] === 0 && wilson(0,0)[1] === 1],
+    ["selling favourable sign", favourablePct("Selling", 100, 98) === 2],
+    ["buying favourable sign", favourablePct("Buying", 100, 98) === -2],
+    ["net deducts 22bps", approx(netPct("Selling", 100, 98), 1.78)],
+    ["hit needs favourable > 0", isHit("Selling", 100, 99.9) &&
+      !isHit("Selling", 100, 100)],
+    ["profitable needs > costs", isProfitable("Selling", 100, 99.7) &&
+      !isProfitable("Selling", 100, 99.9)],
+    ["median even count", median([1,2,3,4]) === 2.5],
+    ["mean empty = null", mean([]) === null],
+    ["verdict: 4 finalized = insufficient",
+      verdict(summarize(seedAlerts().map(function(a){
+        a.outcome = { price4h: a.price * 0.99 }; return a;
+      }))).title.indexOf("INSUFFICIENT") === 0],
+    ["verdict: empty = no finalized",
+      verdict(summarize([])).title.indexOf("NO FINALIZED") === 0],
+    ["overlap detection", (function(){
+        var base = Date.UTC(2026,0,1,0,0);
+        var mk = function(off){ return { id: "t"+off, ts: base+off,
+          side: "Selling", price: 100, signals: null, bandPct: null,
+          note: "", outcome: { price4h: 99 } }; };
+        return summarize([mk(0), mk(3600000),
+          mk(10*3600000)]).overlaps === 1;
+      })()],
+    ["independent days counted by UTC date", (function(){
+        var mk = function(ts){ return { id: "d"+ts, ts: ts,
+          side: "Buying", price: 100, signals: null, bandPct: null,
+          note: "", outcome: { price4h: 101 } }; };
+        return summarize([mk(Date.UTC(2026,0,1,1,0)),
+          mk(Date.UTC(2026,0,1,23,0)),
+          mk(Date.UTC(2026,0,2,1,0))]).independentDays === 2;
+      })()],
+    ["import completes pending, never overwrites", (function(){
+        var existing = [
+          { id:"x", ts:1, side:"Selling", price:100, outcome:null },
+          { id:"y", ts:2, side:"Selling", price:100,
+            outcome:{ price4h: 99 } } ];
+        var r = mergeAlerts(existing, [
+          { id:"x", ts:1, side:"Selling", price:100,
+            outcome:{ price4h: 98 } },
+          { id:"y", ts:2, side:"Selling", price:100,
+            outcome:{ price4h: 50 } },
+          { id:"z", ts:3, side:"Buying", price:100, outcome:null } ]);
+        return r.added === 1 && r.completed === 1 && r.skipped === 1 &&
+          existing[0].outcome.price4h === 98 &&
+          existing[1].outcome.price4h === 99;
+      })()],
+    ["legacy outcome fields normalize to horizons", (function(){
+        var p = outcomePrices({ outcome:{ price4h: 90, price24h: 80 } });
+        return p.h4 === 90 && p.h24 === 80 && p.m15 === undefined;
+      })()],
+    ["horizon profile counts each horizon separately", (function(){
+        var a = { id:"h", ts:Date.UTC(2026,0,1), side:"Selling",
+          price:100, signals:null, bandPct:null, note:"",
+          outcome:{ prices:{ m15:99, h4:101 } } };
+        var s = summarize([a]);
+        return s.byHorizon.m15.n === 1 && s.byHorizon.m15.hits === 1 &&
+          s.byHorizon.h1.n === 0 && s.byHorizon.h4.hits === 0 &&
+          s.finalized === 1;
+      })()],
+    ["import fills missing horizons only", (function(){
+        var existing = [{ id:"x", ts:1, side:"Selling", price:100,
+          outcome:{ prices:{ h4: 99 } } }];
+        var r = mergeAlerts(existing, [
+          { id:"x", ts:1, side:"Selling", price:100,
+            outcome:{ prices:{ m15: 98, h4: 50 } } } ]);
+        var p = outcomePrices(existing[0]);
+        return r.completed === 1 && p.m15 === 98 && p.h4 === 99;
+      })()],
+    ["episodes chain alerts under 4h apart", (function(){
+        var base = Date.UTC(2026,0,1);
+        var mk = function(off){ return { ts: base + off }; };
+        return episodeCount([mk(0), mk(3600000), mk(5*3600000),
+          mk(20*3600000)]) === 3 && episodeCount([]) === 0;
+      })()],
+    ["context stats: pre-move and excursion signs", (function(){
+        var a = { side:"Selling", price:90,
+          context:{ pre4hPrice:100, pre1hPrice:95,
+            windowHigh:92, windowLow:85 } };
+        var c = contextStats([a]).Selling;
+        return approx(c.meanPre4h, -10) && approx(c.meanPre1h, -5.263, 0.01) &&
+          approx(c.meanMfe, 5.556, 0.01) && approx(c.meanMae, 2.222, 0.01);
+      })()],
+    ["base rate from 4h candles", (function(){
+        var r = baseRate([[100,99],[100,101],[100,98],[100,100]]);
+        return r.n === 4 && approx(r.pctDown, 0.5) &&
+          approx(r.meanAbsChange, 1) && baseRate([]) === null;
+      })()],
+    ["alerts needed grows as edge shrinks",
+      alertsNeeded(0.65) > 50 && alertsNeeded(0.65) < 120 &&
+      alertsNeeded(0.60) > alertsNeeded(0.65) &&
+      alertsNeeded(0.5) === null],
+    ["backup nag: never exported / stale / many new", (function(){
+        var now = Date.UTC(2026,0,20);
+        var mk = function(n, last, exported){
+          return { alerts: new Array(n), lastExportAtMs: last,
+            exportedAlertCount: exported }; };
+        return backupDue(mk(4, null, 0), now) === false &&
+          backupDue(mk(5, null, 0), now) === true &&
+          backupDue(mk(5, now - 8*DAY_MS, 5), now) === true &&
+          backupDue(mk(15, now, 5), now) === true &&
+          backupDue(mk(6, now, 5), now) === false &&
+          backupDue(mk(0, null, 0), now) === false;
+      })()],
+    ["verdict summary states limits, not hype", (function(){
+        var s = summarize([]);
+        var t = verdictSummaryText(s, verdict(s));
+        return t.indexOf("NO FINALIZED") >= 0 &&
+          t.indexOf("not financial advice") >= 0 &&
+          t.indexOf("ABORT") >= 0;
+      })()],
+    ["csv import parses external alerts, dedupes by id", (function(){
+        var csv = "timestamp,side,price,symbol,note\n" +
+          "2026-12-15T04:06:00Z,sell,45031.51,BTCUSDT,\"flow, extreme\"\n" +
+          "2026-12-15 05:00:00,long,3200,ETHUSDT,\n" +
+          "bad,row,here,,\n";
+        var p = parseAlertsCsv(csv);
+        var again = parseAlertsCsv(csv);
+        return !p.error && p.alerts.length === 2 && p.invalid === 1 &&
+          p.alerts[0].side === "Selling" &&
+          p.alerts[1].side === "Buying" &&
+          p.alerts[1].symbol === "ETHUSDT" &&
+          p.alerts[0].id === again.alerts[0].id &&
+          p.alerts[0].note === "flow, extreme";
+      })()],
+    ["badge and report carry verdict + limits", (function(){
+        var s = summarize([]);
+        var badge = buildBadgeSvg(s, verdict(s));
+        var report = buildReportHtml([], "2026-12-15T00:00:00Z");
+        return badge.indexOf("NO FINALIZED") >= 0 &&
+          badge.indexOf("<svg") === 0 &&
+          report.indexOf("Public Track Record") >= 0 &&
+          report.indexOf("not financial advice") >= 0 &&
+          report.indexOf("INSUFFICIENT") >= 0 ||
+          report.indexOf("NO FINALIZED") >= 0;
+      })()]
+  ];
+  var failed = tests.filter(function(t){ return !t[1]; });
+  document.getElementById("selftest").innerHTML =
+    "<p>" + (tests.length - failed.length) + "/" + tests.length +
+    " passed.</p>" + (failed.length
+      ? "<p class='neg'>Failed: " +
+        failed.map(function(t){ return esc(t[0]); }).join("; ") + "</p>"
+      : "<p class='note'>Statistics maths verified in-browser: Wilson " +
+        "interval, cost deduction, hit/profitable logic, verdict " +
+        "thresholds, overlap and independent-day counting.</p>");
+}
+
+prefillNow();
+render();
+recoverFromIdb();
+requestPersistentStorage();
+refreshBaseRate();
+fetchTickerPrice().then(function(p){
+  var el = document.getElementById("fPrice");
+  if (el && !el.value) el.value = p.toFixed(2);
+}).catch(function(){});
+runSelfTests();
+</script>
+</body>
+</html>

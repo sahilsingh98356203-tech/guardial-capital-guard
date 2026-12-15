@@ -6,7 +6,7 @@ main{display:grid;gap:6px;padding:6px;grid-template-columns:repeat(auto-fit,minm
 section{border:1px solid #333;padding:10px;min-width:0;overflow-x:auto}.wide{grid-column:1/-1}
 h2{margin:0 0 8px;font-size:12px;color:#ffa028}table{width:100%;border-collapse:collapse}td,th{text-align:right;padding:4px 6px;border-bottom:1px solid #1d1d1d;white-space:nowrap}td:first-child,th:first-child{text-align:left}th{color:#888;font-weight:400}
 tbody#watch tr{cursor:pointer}tr.sel{background:#1c1406}button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0}
-.big{font-size:30px;font-weight:700}.g{color:#3ddc84}.r{color:#ff5a5a}.a{color:#ffa028}.m{color:#888}
+.big{font-size:30px;font-weight:700}.g{color:#3ddc84}.r{color:#ff5a5a}.a{color:#ffa028}.m{color:#888}.stale{color:#888;opacity:.65}
 input,select{width:110px;background:#111;color:#ffa028;border:1px solid #444;padding:4px;font:inherit}#reason{width:280px}label{display:inline-block;margin:0 10px 8px 0;color:#888}label *{display:block}
 #bar{height:10px;background:#222;margin:6px 0}#fill{height:100%;width:0;background:#3ddc84}svg{width:100%;height:180px}#warn{font-weight:700;min-height:1.4em}
 #gate{border-width:2px}#verdict{font-size:26px;font-weight:700}.tiles{display:flex;flex-wrap:wrap;gap:24px;margin-top:8px}.tiles b{display:block;font-size:19px}
@@ -214,6 +214,11 @@ const priceAtPct=(entry,pct,side,dir)=>entry>0?entry*(1+dir*side*pct/100):NaN;
 const validBackup=x=>!!x&&typeof x==='object'&&Array.isArray(x.book)&&Array.isArray(x.journal)&&Array.isArray(x.gateLog)&&(x.settings===undefined||(x.settings&&typeof x.settings==='object'&&!Array.isArray(x.settings)));
 function verdictSummaryText(verdict,reasons,rows){return ['GUARDIAL Capital Guard — '+verdict,...reasons.map(r=>'- '+r),...rows.map(r=>r[0]+': '+r[1]),'Paper-only risk check. Not financial advice, no prediction.'].join('\n')}
 const afterLosses=(riskPct,k)=>Math.pow(1-riskPct/100,k);
+// Price age states: display never blanks once known; >15s is stale-marked,
+// >30s (or missing) blocks the gate for the selected coin.
+const priceState=(ageMs,hasPrice)=>!hasPrice||!Number.isFinite(ageMs)?'missing':ageMs>30000?'blocked':ageMs>15000?'stale':'fresh';
+// Parse Binance ticker/price (all pairs, no symbol param) into {COIN: price} for our coins.
+function tickerPriceMap(rows,coins){const m={};if(!Array.isArray(rows))return m;for(const x of rows){const sym=String(x&&x.symbol||'');if(!sym.endsWith('USDT'))continue;const c=sym.slice(0,-4),v=+(x&&x.price);if(coins.includes(c)&&v>0)m[c]=v}return m}
 function flowStats(trades){
  let buy=0,sell=0;for(const t of trades)t.buy?buy+=t.usd:sell+=t.usd;
  return{buy,sell,share:buy+sell?buy/(buy+sell)*100:50};
@@ -229,6 +234,9 @@ function largeCut(sizes){
 const C=['BTC','ETH','SOL','BNB','XRP','ADA','DOGE','LINK','AVAX','DOT'],D={},L={},F={},OI={},T={};let sel='BTC',last=0;
 const $=i=>document.getElementById(i),SHOWN={},html=(i,h)=>{if(SHOWN[i]!==h){SHOWN[i]=h;$(i).innerHTML=h}},
 fresh=c=>L[c]&&Date.now()-(T[c]||0)<5000,clock=t=>new Date(t).toISOString().slice(11,19),
+age=c=>T[c]?Date.now()-T[c]:Infinity,known=c=>L[c]>0,
+gateFresh=c=>['fresh','stale'].includes(priceState(age(c),known(c))),
+priceCell=c=>{if(!known(c))return'—';const a=age(c);return priceState(a,true)==='fresh'?px(L[c]):`<span class="stale" title="Last known price, ${Math.floor(a/1000)}s old">${px(L[c])} ·${Math.floor(a/1000)}s</span>`},
 f=(x,d=2)=>Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const px=x=>f(x,x<10?4:2),num=i=>Math.max(0,+$(i).value||0);
 const tr=(cells,cls)=>`<tr>${cells.map((c,i)=>`<td class="${cls&&cls[i]||''}">${c}</td>`).join('')}</tr>`;
@@ -266,13 +274,13 @@ function plan(d){
 }
 function render(){
  const live=Date.now()-last<5000;$('status').textContent=live?'● LIVE':'■ FEED STALE';$('clock').textContent=new Date().toISOString().slice(0,19).replace('T',' ')+' UTC';
- html('watch',C.map(c=>{const d=D[c],p=fresh(c)&&L[c],name=`<button data-c="${c}">${c}</button>`;
-  if(!d)return tr([name,p?px(p):'—','loading','—','—','—','—','—']);
-  const ch=p?(p/d.open-1)*100:null,u=used(d,p),g=regime(d.rank);
-  return tr([name,p?px(p):'—',ch===null?'—':f(ch)+'%','±'+f(d.band)+'%',f(u,0)+'%',g[0],F[c]===undefined?'—':f(F[c],4)+'%',OI[c]===undefined?'—':(OI[c]>0?'+':'')+f(OI[c],1)+'%'],['','',ch<0?'r':'g','a',u>=100?'r':u>70?'a':'g',g[1]]).replace('<tr>',c===sel?'<tr class="sel">':'<tr>')}).join(''));
+ html('watch',C.map(c=>{const d=D[c],p=known(c)?L[c]:0,name=`<button data-c="${c}">${c}</button>`;
+  if(!d)return tr([name,priceCell(c),'loading','—','—','—','—','—']);
+  const ch=p?(p/d.open-1)*100:null,u=used(d,p),g=regime(d.rank),stale=priceState(age(c),known(c))!=='fresh';
+  return tr([name,priceCell(c),ch===null?'—':(stale?`<span class="stale">${f(ch)}%</span>`:f(ch)+'%'),'±'+f(d.band)+'%',f(u,0)+'%',g[0],F[c]===undefined?'—':f(F[c],4)+'%',OI[c]===undefined?'—':(OI[c]>0?'+':'')+f(OI[c],1)+'%'],['','',ch<0?'r':'g','a',u>=100?'r':u>70?'a':'g',g[1]]).replace('<tr>',c===sel?'<tr class="sel">':'<tr>')}).join(''));
  const d=D[sel];$('title').textContent=sel+' · TODAY’S RANGE (from 00:00 UTC)';$('cardtitle').textContent=sel+' · REPORT CARD · last 14 finished days';
  if(!d){proposed=null;negPlan=false;$('negackwrap').style.display='none';$('band').textContent='—';for(const i of['planv','plann','plan','hits','levels','used','chart','size','stress','card','warn']){$(i).textContent='';delete SHOWN[i]}$('fill').style.width=0;ready=null;gate(['Market history for '+sel+' is not loaded.'],[]);logGate({t:Date.now(),coin:sel,side:+$('side').value,verdict:'NO NEW TRADE',reason:'Market history for '+sel+' is not loaded.',risk:0,price:0,band:0,lev:num('lev'),riskPct:num('risk'),stop:num('stop')});return}
- const p=(fresh(sel)&&L[sel])||0,up=d.open*(1+d.band/100),dn=d.open*(1-d.band/100),u=used(d,p);
+ const p=known(sel)?L[sel]:0,pGate=gateFresh(sel)?p:0,selAge=age(sel),selState=priceState(selAge,known(sel)),up=d.open*(1+d.band/100),dn=d.open*(1-d.band/100),u=used(d,p);
  $('band').textContent='±'+f(d.band)+'%';
  $('levels').innerHTML=`<span class="g">Top ${px(up)}</span> · 00:00 ${px(d.open)} · <span class="r">Bottom ${px(dn)}</span>`;
  $('fill').style.width=Math.min(100,u)+'%';$('fill').style.background=u>=100?'#ff5a5a':u>70?'#ffa028':'#3ddc84';
@@ -284,8 +292,8 @@ function render(){
  $('hits').innerHTML=[...[1,2,3,5].map(x=>['',x]),['Yours ',mine]].map(([n,x])=>{const h=stopHit(d.adv[sd],x,d.sig)*100;return tr([n+f(x,2)+'%',f(h,0)+'%'],['',h>50?'r':h>25?'a':'g'])}).join('');
  if(d.advNow&&d.nNow>=60){const hn=stopHit(d.advNow[sd],mine,d.sigNow)*100;html('hitsnow',`From now: entering at ${String(d.hourNow).padStart(2,'0')}:00 UTC on the last ${d.nNow} days, normal noise hit your ${f(mine,2)}% stop within 24h on ${f(hn,0)}% of days (volatility-scaled). Table below is 00:00-anchored.`)}else html('hitsnow','From-now stop-hit needs more hourly history; table is 00:00-anchored.');
  plan(d);
- if(!entryManual&&p>0&&document.activeElement!==$('entry'))$('entry').value=+p.toPrecision(8);
- const price=entryManual?(num('entry')||p):p,acct=num('acct'),stop=num('stop')||d.band,lev=Math.min(125,Math.max(1,num('lev'))),side=+$('side').value,cost=num('cost'),rule=R[sel];
+ if(!entryManual&&pGate>0&&document.activeElement!==$('entry'))$('entry').value=+pGate.toPrecision(8);
+ const price=entryManual?(num('entry')||pGate):pGate,acct=num('acct'),stop=num('stop')||d.band,lev=Math.min(125,Math.max(1,num('lev'))),side=+$('side').value,cost=num('cost'),rule=R[sel];
  ready=null;
  const openRisk=book.reduce((a,x)=>a+x.risk,0);
  const dailyRoom=Math.max(0,acct*num('limit')/100-lostToday()-openRisk),weeklyRoom=Math.max(0,acct*num('wlimit')/100-lostWeek()-openRisk),monthlyRoom=Math.max(0,acct*num('mlimit')/100-lostMonth()-openRisk),maxOpenRoom=Math.max(0,acct*num('maxopen')/100-openRisk),room=Math.min(dailyRoom,weeklyRoom,monthlyRoom,maxOpenRoom);
@@ -307,7 +315,9 @@ function render(){
  const capNote=crashCapped?' Loss is capped at margin — you would be liquidated; higher leverage does not make this safer.':'';
  const maxPos=Math.max(1,num('maxpos')||3);
  let block='';
- if(periodBlocked(lostWeek(),num('wlimit'),acct))block='Weekly loss limit is used up. No new positions until next week.';
+ if(selState==='missing')block='Waiting for a live price for '+sel+'. No new trade until a price arrives.';
+ else if(selState==='blocked')block=sel+' price is stale ('+Math.floor(selAge/1000)+'s old, limit 30s). No new trade until the feed updates.';
+ else if(periodBlocked(lostWeek(),num('wlimit'),acct))block='Weekly loss limit is used up. No new positions until next week.';
  else if(periodBlocked(lostMonth(),num('mlimit'),acct))block='Monthly loss limit is used up. No new positions until next month.';
  else if(st.streak>=maxStreak)block=st.streak+' losses in a row today. Stop until 00:00 UTC.';
  else if(coolMs>0&&coolMs!==Infinity)block='Cooling off after '+(maxStreak-1)+' losses in a row. Wait '+Math.ceil(coolMs/60000)+' min.';
@@ -321,6 +331,7 @@ function render(){
  else if(!z.error&&Number.isFinite(hypCrash)&&num('maxcrash')>0&&hypCrash<-acct*num('maxcrash')/100)block='A ±20% BTC shock would lose '+f(-hypCrash)+' USDT ('+f(-hypCrash/acct*100,1)+'% of the account), above the '+f(num('maxcrash'),0)+'% crash cap. Lower size.'+capNote;
  else block=z.error||(liqd!==null&&liqd<=stop?'DANGER: liquidation comes before your stop. Lower leverage.':'')||(acct*lev-book.reduce((a,x)=>a+x.n/x.lev,0)*lev<z.n?'Not enough free margin.':'');
  const caution=[],hit=stopHit(d.adv[side],stop,d.sig)*100,fund=F[sel];
+ if(selState==='stale')caution.push(sel+' price is stale ('+Math.floor(selAge/1000)+'s old); sizing uses the last known price. The gate blocks after 30s.');
  if(u>=100)caution.push('Today’s range is already broken.');else if(u>70)caution.push(f(u,0)+'% of today’s range is used.');
  if(regime(d.rank)[0]==='WILD')caution.push(sel+' volatility is WILD relative to its own history. Size is what protects you.');
  if(hit>50)caution.push('Normal noise hit a stop this tight on '+f(hit,0)+'% of past days.');
@@ -344,11 +355,11 @@ function render(){
  const tgt0=num('target');
  if(price>0&&document.activeElement!==$('stoppx'))$('stoppx').value=+priceAtPct(price,stop,side,-1).toPrecision(8);
  if(price>0&&document.activeElement!==$('targetpx'))$('targetpx').value=tgt0?+priceAtPct(price,tgt0,side,1).toPrecision(8):'';
- $('entrynote').textContent=price>0?(entryManual?'Entry is manual ('+px(price)+'); live is '+px(p)+'. Sizing and verdict use your entry.':'Entry follows live price ('+px(price)+'). Type an entry to plan a limit entry.'):'' ;
+ $('entrynote').textContent=price>0?(entryManual?'Entry is manual ('+px(price)+'); last known '+sel+' price is '+px(p)+(selState==='stale'?' ('+Math.floor(selAge/1000)+'s old)':'')+'. Sizing and verdict use your entry.':'Entry follows live price ('+px(price)+')'+(selState==='stale'?' — stale '+Math.floor(selAge/1000)+'s, gate blocks after 30s':'')+'. Type an entry to plan a limit entry.'):(p>0?sel+' last known price '+px(p)+' is '+Math.floor(selAge/1000)+'s old — too stale to size a trade.':'');
  $('warn').textContent=block||(liqDist==='block'||liqDist==='caution'?'Liquidation sits inside 2x today\'s normal range. Lower leverage.':'');
  if(z.error){$('size').innerHTML=tr([z.error,'']);$('stress').textContent='';return}
  const {n,margin}=z;if(!block)ready={coin:sel,side,n,lev,risk:z.risk,qty:z.qty,cost,entry:price,stop:price*(1-side*stop/100),target:num('target')?price*(1+side*num('target')/100):0};
- $('size').innerHTML=[['Entry price used',px(price)+(entryManual?' (manual)':' (live)')],['Position size',f(n)+' USDT'],['Coins (exchange step)',f(z.qty,5)+' '+sel],['Margin used',f(margin)+' USDT'],['Stop price',px(price*(1-side*stop/100))],['Loss at stop with costs',f(z.risk)+' USDT'],['Max leverage today',cap+'x (range ±'+f(d.band)+'%)'],['Daily loss room left',f(dailyRoom)+' USDT'],['Weekly loss room left',f(weeklyRoom)+' USDT'],['Monthly loss room left',f(monthlyRoom)+' USDT'],['Max open risk room left',f(maxOpenRoom)+' USDT'],['Margin use after this trade',f(hypMarginPct,1)+'% ('+f(hypMargin)+' USDT)'],['Overlap after this trade',Number.isFinite(hypOverlap)?f(hypOverlap*100,0)+'%':'—'],['Worst BTC shock loss after this trade (±20%)',Number.isFinite(hypCrash)?f(hypCrash)+' USDT'+(crashCapped?' (capped at margin — liquidated)':''):'—'],['Rough liquidation price',liqd===null?'none (spot)':px(price*(1-side*liqd/100))]].map(r=>tr(r)).join('');
+ $('size').innerHTML=[['Entry price used',px(price)+(entryManual?' (manual)':selState==='stale'?' (live, stale '+Math.floor(selAge/1000)+'s)':' (live)')],['Position size',f(n)+' USDT'],['Coins (exchange step)',f(z.qty,5)+' '+sel],['Margin used',f(margin)+' USDT'],['Stop price',px(price*(1-side*stop/100))],['Loss at stop with costs',f(z.risk)+' USDT'],['Max leverage today',cap+'x (range ±'+f(d.band)+'%)'],['Daily loss room left',f(dailyRoom)+' USDT'],['Weekly loss room left',f(weeklyRoom)+' USDT'],['Monthly loss room left',f(monthlyRoom)+' USDT'],['Max open risk room left',f(maxOpenRoom)+' USDT'],['Margin use after this trade',f(hypMarginPct,1)+'% ('+f(hypMargin)+' USDT)'],['Overlap after this trade',Number.isFinite(hypOverlap)?f(hypOverlap*100,0)+'%':'—'],['Worst BTC shock loss after this trade (±20%)',Number.isFinite(hypCrash)?f(hypCrash)+' USDT'+(crashCapped?' (capped at margin — liquidated)':''):'—'],['Rough liquidation price',liqd===null?'none (spot)':px(price*(1-side*liqd/100))]].map(r=>tr(r)).join('');
  $('stress').innerHTML=[['Today’s range',d.band],['−5% shock',5],['−10% shock',10],['−20% shock',20],['Worst day in data',d.max]].map(([name,s])=>{const hit=liqd!==null&&s>=liqd,loss=hit?margin:n*s/100;return tr([name.replace('−','')+' ('+f(s,1)+'%)',f(loss)+(hit?' LIQUIDATED (capped at margin)':''),f(acct?loss/acct*100:0,1)+'%'],['',hit?'r':''])}).join('');
 }
 let ready=null,proposed=null,negPlan=false,ackKey='',book=[],journal=[],bad=false,entryManual=false;const R={};
@@ -471,6 +482,9 @@ function runTests(){
   check('verdictSummaryText contains verdict and disclaimer',verdictSummaryText('NO NEW TRADE',['Leverage too high'],[['Position size','100 USDT']]).includes('NO NEW TRADE')&&verdictSummaryText('CAUTION',[],[]).includes('Not financial advice'),'plain text');
   const pn=planTest([[[5,1,4]],[[1,5,-4]]],1,2,4,0,1);
   check('planTest from-now style paths win/loss',pn.win===50&&pn.loss===50,'1 win 1 loss');
+  check('priceState fresh/stale/blocked/missing',priceState(20000,true)==='stale'&&priceState(31000,true)==='blocked'&&priceState(1000,true)==='fresh'&&priceState(Infinity,false)==='missing','20s stale, 31s blocked');
+  const tpm=tickerPriceMap([{symbol:'ADAUSDT',price:'0.55'},{symbol:'BTCUSDT',price:'97000'},{symbol:'FOOUSDT',price:'1'},{symbol:'LINKUSDT',price:'0'}],['ADA','BTC','LINK']);
+  check('tickerPriceMap keeps our coins only',tpm.ADA===0.55&&tpm.BTC===97000&&!('FOO'in tpm)&&!('LINK'in tpm),'all-pairs parse');
  }catch(e){T.push({name:'runner did not throw',ok:false,detail:String(e&&e.message||e)})}
  const passed=T.filter(x=>x.ok).length;
  html('testsum',passed+' / '+T.length+' passed');
@@ -485,7 +499,7 @@ initLimitLock();updatePresetSummary();updateEraseButtons();
 document.addEventListener('input',e=>{
  const id=e.target&&e.target.id;
  if(id==='entry')entryManual=true;
- if(id==='stoppx'||id==='targetpx'){const en=num('entry')||(fresh(sel)?L[sel]:0),sd=+$('side').value;
+ if(id==='stoppx'||id==='targetpx'){const en=num('entry')||(known(sel)?L[sel]:0),sd=+$('side').value;
   if(id==='stoppx'){const v=stopPctFromPrice(en,+e.target.value,sd);if(Number.isFinite(v)&&v>0)$('stop').value=+v.toFixed(3)}
   else{const v=targetPctFromPrice(en,+e.target.value,sd);if(Number.isFinite(v)&&v>0)$('target').value=+v.toFixed(3)}}
  if(id==='preset')applyPreset();
@@ -539,8 +553,8 @@ function renderLiqs(){
 }
 function beta(coin){const a=D[coin]?.ret,b=D.BTC?.ret;if(!a||!b)return;const t=Object.keys(b).filter(k=>k in a),m=x=>t.reduce((s,k)=>s+x[k],0)/t.length,ma=m(a),mb=m(b);return t.reduce((s,k)=>s+(a[k]-ma)*(b[k]-mb),0)/t.reduce((s,k)=>s+(b[k]-mb)**2,0)}
 function renderBook(){
- const acct=num('acct'),live=fresh(sel);
- html('book',book.map((p,i)=>{const v=fresh(p.coin)?tradeResult(p,L[p.coin]):null,c=v&&v.net<0?'r':'g';return tr([(p.side>0?'LONG ':'SHORT ')+p.coin+' '+p.lev+'x',p.habit||'Unknown',p.reason||'—',f(p.n),px(p.entry),px(p.stop),p.target?px(p.target):'—',v?f(v.net):'no price',v?f(v.r):'—',f(p.risk),`<button data-x="${i}" class="a"${v?'':' disabled'}>close</button>`],['','','','','','',c,c])}).join(''));
+ const acct=num('acct'),live=gateFresh(sel);
+ html('book',book.map((p,i)=>{const v=known(p.coin)?tradeResult(p,L[p.coin]):null,c=v&&v.net<0?'r':'g',stale=v&&priceState(age(p.coin),true)!=='fresh';return tr([(p.side>0?'LONG ':'SHORT ')+p.coin+' '+p.lev+'x',p.habit||'Unknown',p.reason||'—',f(p.n),px(p.entry),px(p.stop),p.target?px(p.target):'—',v?(stale?`<span class="stale">${f(v.net)} ·${Math.floor(age(p.coin)/1000)}s</span>`:f(v.net)):'no price',v?f(v.r):'—',f(p.risk),`<button data-x="${i}" class="a"${v&&fresh(p.coin)?'':' disabled'}>close</button>`],['','','','','','',c,c])}).join(''));
  $('open').textContent=(bad?'Saved data could not be read or written. ':'')+'Total risk at stops: '+f(book.reduce((a,x)=>a+x.risk,0))+' USDT. Stops can be skipped in a crash.';
  {const mu=book.reduce((a,x)=>a+x.n/x.lev,0),mp=marginUsedPct(mu,acct),bt=Object.fromEntries(C.map(c=>[c,beta(c)])),crD=book.length?bookPnl(book,shockMoves(-20,bt)):NaN,crU=book.length?bookPnl(book,shockMoves(20,bt)):NaN,cr=Number.isFinite(crD)&&Number.isFinite(crU)?Math.min(crD,crU):Number.isFinite(crD)?crD:crU;
   $('open').textContent+=' Margin used: '+f(mu)+' USDT ('+f(mp,1)+'% of account, cap '+f(num('maxmargin'),0)+'%). Positions: '+book.length+' of '+Math.max(1,num('maxpos')||3)+'.'+(Number.isFinite(cr)?' Worst ±20% BTC shock: '+f(cr)+' USDT.':'');}
@@ -552,10 +566,10 @@ function renderBook(){
  $('bstressnote').textContent=proposed?('Includes proposed '+(proposed.side>0?'LONG ':'SHORT ')+proposed.coin+' '+proposed.lev+'x ('+f(proposed.n)+' USDT, not yet added) plus '+book.length+' open position(s). Losses are capped at margin where liquidation is reached.'):(book.length?'Open positions only — no trade is being sized right now.':'No open positions and no trade being sized.');
  html('bstress',stressBook.length?rows.map(([name,mv])=>{const v=bookPnl(stressBook,mv);return tr(Number.isFinite(v)?[name,f(v),f(acct?v/acct*100:0,1)+'%']:[name,'data missing','—'],['',v<0?'r':'g'])}).join(''):tr(['No positions','','']));
  const reasonOk=(($('reason').value||'').trim().length>=8),ackOk=!negPlan||$('negack').checked;
- $('add').disabled=!ready||!live||!reasonOk||!ackOk;$('why').textContent=!live?'Blocked: price feed is stale.':!ready?'Blocked: see the sizer warning.':!ackOk?'Blocked: tick the negative-expectancy acknowledgement above before adding.':!reasonOk?'Blocked: write a trade reason (at least 8 characters) before adding.':'';
+ $('add').disabled=!ready||!live||!reasonOk||!ackOk;$('why').textContent=!live?'Blocked: '+sel+' price is '+(known(sel)?'stale ('+Math.floor(age(sel)/1000)+'s old, limit 30s)':'missing')+'.':!ready?'Blocked: see the sizer warning.':!ackOk?'Blocked: tick the negative-expectancy acknowledgement above before adding.':!reasonOk?'Blocked: write a trade reason (at least 8 characters) before adding.':'';
 }
 const redraw=()=>{render();renderBook();renderJournal();renderGateLog();renderReview();renderHabits();updateEraseButtons()};
-$('add').onclick=()=>{enforceLimitLock();render();const reason=($('reason').value||'').trim(),habit=$('habit').value;if(ready&&fresh(ready.coin)&&reason.length>=8&&(!negPlan||$('negack').checked)){book.push({...ready,reason,habit,t:Date.now()});$('reason').value='';save()}redraw()};
+$('add').onclick=()=>{enforceLimitLock();render();const reason=($('reason').value||'').trim(),habit=$('habit').value;if(ready&&gateFresh(ready.coin)&&reason.length>=8&&(!negPlan||$('negack').checked)){book.push({...ready,reason,habit,t:Date.now()});$('reason').value='';save()}redraw()};
 $('book').onclick=e=>{const i=e.target.dataset?.x;if(i!==undefined){close(+i,'Manual');redraw()}};
 $('wipe').onclick=()=>{if(!canErase(journal,gateLog,utcDay(Date.now()))){alert('Locked until 00:00 UTC: erasing would remove today\'s lock.');updateEraseButtons();return}if(confirm('Erase every closed trade?')){journal=[];save();redraw()}};
 $('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['closed_utc,coin,side,leverage,size_usdt,entry,exit,reason,plan,habit,net_usdt,r\n'+journal.map(t=>[new Date(t.closed).toISOString(),t.coin,t.side>0?'LONG':'SHORT',t.lev,t.n,t.entry,t.exit,t.why,'"'+(t.reason||'').replace(/"/g,'""')+'"','"'+(t.habit||'Unknown')+'"',t.net,t.r].join()).join('\n')],{type:'text/csv'}));a.download='guardial_journal.csv';a.click()};
@@ -585,17 +599,17 @@ function connectFlow(){
  ws.onmessage=onTick;
  ws.onclose=()=>{for(const c of C)FL[c]={min:[],big:[],sizes:[],since:0};setTimeout(connectFlow,3000)};
 }
-// REST seed + stale-coin fallback: any coin whose stream has not delivered
-// within the freshness window gets its price from ticker/price instead of
-// showing "—" forever. Fresh stream data is never overwritten.
+// REST seed + stale-coin fallback: ONE all-pairs ticker/price request (no
+// symbol param) at startup and every 10s. Any coin whose stream has not
+// delivered within 10s is refreshed from it; fresher stream data is never
+// overwritten, and a failed request silently keeps last known prices.
 async function seedPrices(){
- const stale=C.filter(c=>!fresh(c));if(!stale.length)return;
- try{const q=encodeURIComponent(JSON.stringify(stale.map(c=>c+'USDT')));
-  for(const x of await get('https://data-api.binance.vision/api/v3/ticker/price?symbols='+q)){
-   const c=x.symbol.replace('USDT','');if(!FL[c]||fresh(c))continue;
-   L[c]=+x.price;T[c]=last=Date.now();const d=D[c];if(d){d.hi=Math.max(d.hi,L[c]);d.lo=Math.min(d.lo,L[c])}}
+ if(!C.some(c=>age(c)>10000))return;
+ try{const map=tickerPriceMap(await get('https://data-api.binance.vision/api/v3/ticker/price'),C);
+  for(const c of C){if(age(c)<=10000||!map[c])continue;
+   L[c]=map[c];T[c]=last=Date.now();const d=D[c];if(d){d.hi=Math.max(d.hi,L[c]);d.lo=Math.min(d.lo,L[c])}}
  }catch{}}
-setInterval(seedPrices,5000);
+setInterval(seedPrices,10000);
 function connectLiqs(){
  const ws=new WebSocket('wss://fstream.binance.com/market/ws/!forceOrder@arr');
  ws.onopen=()=>{liqState='● connected';liqSince=Date.now();liqs=[]};
