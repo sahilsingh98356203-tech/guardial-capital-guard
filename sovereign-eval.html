@@ -86,7 +86,7 @@ it never declares a proven edge.</p>
   append-only: recorded predictions cannot be edited later.</p>
   <p class="note"><b>2 · Finalize outcomes</b> — one click fetches Binance
   public candle closes at the pre-registered horizons (+15m / +1h / +4h /
-  +24h), plus the move that led into the alert and the best/worst excursion
+  +24h / +48h), plus the move that led into the alert and the best/worst excursion
   inside +4h. Nothing is estimated; failures stay pending.</p>
   <p class="note"><b>3 · Read the verdict honestly</b> — hit rate with a
   confidence interval, net of 0.22% round-trip costs, against doing
@@ -202,7 +202,7 @@ it never declares a proven edge.</p>
   <div class="row" style="margin:0 0 10px">
     <button id="finalizeAllBtn" type="button">Finalize all due outcomes</button>
     <span class="small">Fetches every due-but-unrecorded horizon outcome
-    (+15m / +1h / +4h / +24h) plus auto-context (pre-alert move,
+    (+15m / +1h / +4h / +24h / +48h) plus auto-context (pre-alert move,
     best/worst excursion inside +4h) from Binance public data, one at
     a time. Failures stay pending — never estimated.</span>
   </div>
@@ -261,7 +261,7 @@ it never declares a proven edge.</p>
 <section class="card">
   <h2>How outcomes are finalized (frozen definition)</h2>
   <p class="note">Outcome price at each pre-registered horizon
-  (+15m, +1h, +4h primary, +24h) = close of the Binance BTCUSDT
+  (+15m, +1h, +4h primary, +24h, +48h) = close of the Binance BTCUSDT
   1-minute candle that starts at alert time + horizon (UTC), fetched
   from Binance public market data (data-api.binance.vision, falling
   back to api.binance.com; the returned candle open time must match
@@ -301,7 +301,9 @@ var HORIZON_MS = 4 * 3600 * 1000;
 var DAY_MS = 24 * 3600 * 1000;
 /* Pre-registered evaluation horizons (fixed 2026-12-15, before any
    horizon comparison). +4h is the primary horizon: the verdict is
-   based on it alone. Other horizons are diagnostic until at least 30
+   based on it alone. +48h added 2026-12-28 at owner request, BEFORE any
+   +48h outcomes were examined; diagnostic only, verdict stays +4h.
+   Other horizons are diagnostic until at least 30
    alerts are finalized at every horizon over 10+ independent days;
    only then may a horizon change be proposed, and it then needs a
    fresh confirmation sample. Picking the best-looking horizon from a
@@ -310,7 +312,8 @@ var HORIZONS = [
   { key: "m15", label: "+15m", ms: 15 * 60 * 1000 },
   { key: "h1",  label: "+1h",  ms: 3600 * 1000 },
   { key: "h4",  label: "+4h",  ms: HORIZON_MS, primary: true },
-  { key: "h24", label: "+24h", ms: DAY_MS }
+  { key: "h24", label: "+24h", ms: DAY_MS },
+  { key: "h48", label: "+48h", ms: 2 * DAY_MS }
 ];
 function outcomePrices(a){
   var p = {};
@@ -536,7 +539,7 @@ function buildReportHtml(alerts, generatedIso){
     "<h1>GUARDIAL Sovereign — Public Track Record</h1>" +
     "<p class=\"muted\">Generated " + esc(generatedIso) +
     ". Every logged alert, finalized from Binance public candle " +
-    "closes at pre-registered horizons (+15m/+1h/+4h primary/+24h), " +
+    "closes at pre-registered horizons (+15m/+1h/+4h primary/+24h/+48h), " +
     "net of 0.22% round-trip costs. Append-only: recorded predictions " +
     "cannot be edited. Paper evaluation only — not financial advice, " +
     "no orders, no keys.</p>" +
@@ -555,7 +558,7 @@ function buildReportHtml(alerts, generatedIso){
     horizonRows + "</tbody></table>" +
     "<h2>All alerts (net % after costs)</h2><table><thead><tr>" +
     "<th>Alert</th><th>Side</th><th>Symbol</th><th>Price</th>" +
-    "<th>+15m</th><th>+1h</th><th>+4h</th><th>+24h</th><th>Note</th>" +
+    "<th>+15m</th><th>+1h</th><th>+4h</th><th>+24h</th><th>+48h</th><th>Note</th>" +
     "</tr></thead><tbody>" + alertRows + "</tbody></table>" +
     "<p class=\"muted\">Method: outcome price = close of the Binance " +
     "1-minute candle starting at alert time + horizon (UTC). Hit = " +

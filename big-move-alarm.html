@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GUARDIAL — Big Move Alarm</title>
+<meta name="description" content="Five flow signals, one honest alarm. Paper evaluation only — no orders, no keys, no advice. ABORT until a rule proves itself after costs.">
+<meta property="og:title" content="GUARDIAL — Big Move Alarm">
+<meta property="og:description" content="Does the market actually agree a big move is coming? Five signals, counted honestly.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 5 L90 20 V50 C90 75 72 90 50 97 C28 90 10 75 10 50 V20 Z' fill='%237c5cff'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0b0e14;--card:#121722;--line:#232b3d;--txt:#e8ecf4;--mut:#93a0b8;--acc:#7c5cff;--grn:#2ecc8f;--red:#ff5c7a;--amb:#ffb84d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.55 -apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:30px;margin:0 0 6px}.sub{color:var(--mut);margin:0 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin:0 0 16px}
+.alarm{font-size:34px;font-weight:800;letter-spacing:.5px}
+.quiet{color:var(--mut)}.watch{color:var(--amb)}.firing{color:var(--red)}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}.name{font-weight:600}.val{color:var(--mut);text-align:right}
+.agree{color:var(--grn);font-weight:700}.disagree{color:var(--mut)}
+button{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:15px;font-weight:700;cursor:pointer}
+a{color:#a78bfa}.note{color:var(--mut);font-size:14px}
+select{background:#0d1119;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>GUARDIAL · Big Move Alarm</h1>
+<p class="sub">Five flow signals, counted honestly. The alarm says how many agree — it does not predict price and does not place orders. Trade call stays <b>ABORT</b> until a rule proves itself after costs in the <a href="./sovereign-eval.html">evaluation log</a>.</p>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div>
+      <div class="alarm quiet" id="alarmState">LOADING…</div>
+      <div class="note" id="alarmDetail">Fetching Binance public data…</div>
+    </div>
+    <div>
+      <select id="symbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option><option>XRPUSDT</option></select>
+      <button id="refresh">Refresh</button>
+    </div>
+  </div>
+  <p class="note" id="priceLine"></p>
+</div>
+
+<div class="card" id="signals"></div>
+
+<div class="card">
+  <p style="margin-top:0"><b>How to use it:</b> when the alarm fires (4–5 signals agreeing), log it in the <a href="./sovereign-eval.html">Sovereign Alert Evaluation log</a> with one tap. The log finalizes the outcome at pre-registered horizons, net of 22 bps costs, against baselines. An alarm that never gets logged can never prove anything.</p>
+  <p class="note">Thresholds (fixed, shown, not tuned): 15m taker flow ≥15% · 60m taker flow ≥5% · volume &gt;2× normal · price beyond 4h high/low · 4h trend ≥0.5%. Data: Binance public 1m klines (taker-buy volume), refreshed every 30s. Paper evaluation only — no orders, no keys, no financial advice.</p>
+  <p class="note"><a href="./index.html">← All GUARDIAL tools</a> · <a href="./capital-guard.html">Capital Guard</a> · <a href="./risk-terminal.html">Risk Terminal</a> · <a href="./sovereign-eval.html">Alert Evaluation</a></p>
+</div>
+</div>
+
+<script>
+"use strict";
+var HOSTS = ["https://data-api.binance.vision", "https://api.binance.com"];
+function fetchKlines(symbol) {
+  var path = "/api/v3/klines?symbol=" + symbol + "&interval=1m&limit=240";
+  var attempt = function (i) {
+    return fetch(HOSTS[i] + path).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).catch(function (e) {
+      if (i + 1 < HOSTS.length) return attempt(i + 1);
+      throw e;
+    });
+  };
+  return attempt(0);
+}
+/* Pure signal computation. klines: Binance 1m rows
+   [openTime, open, high, low, close, volume, closeTime, quoteVol,
+    trades, takerBuyBase, takerBuyQuote, ignore] */
+function computeSignals(k) {
+  var n = k.length;
+  var close = k.map(function (r) { return +r[4]; });
+  var high = k.map(function (r) { return +r[2]; });
+  var low = k.map(function (r) { return +r[3]; });
+  var vol = k.map(function (r) { return +r[5]; });
+  var takerBuy = k.map(function (r) { return +r[9]; });
+  function flow(mins) {
+    var v = 0, b = 0;
+    for (var i = n - mins; i < n; i++) { v += vol[i]; b += takerBuy[i]; }
+    return v > 0 ? (2 * b - v) / v * 100 : 0; // signed %: + buying, - selling
+  }
+  var flow15 = flow(15), flow60 = flow(60);
+  var vol15 = vol.slice(n - 15).reduce(function (a, b) { return a + b; }, 0);
+  var blocks = [];
+  for (var s = 0; s + 15 <= n; s += 15)
+    blocks.push(vol.slice(s, s + 15).reduce(function (a, b) { return a + b; }, 0));
+  var avgBlock = blocks.reduce(function (a, b) { return a + b; }, 0) / blocks.length;
+  var volRatio = avgBlock > 0 ? vol15 / avgBlock : 0;
+  var hi4 = Math.max.apply(null, high.slice(0, n - 1));
+  var lo4 = Math.min.apply(null, low.slice(0, n - 1));
+  var last = close[n - 1];
+  var trend4 = (last / close[0] - 1) * 100;
+  var dir = flow15 >= 0 ? 1 : -1;
+  var signals = [
+    { name: "15m taker flow", value: flow15.toFixed(1) + "% (needs " + (dir > 0 ? "+" : "−") + "15%)",
+      agree: dir * flow15 >= 15 },
+    { name: "60m taker flow", value: flow60.toFixed(1) + "% (needs " + (dir > 0 ? "+" : "−") + "5%)",
+      agree: dir * flow60 >= 5 },
+    { name: "Volume vs normal", value: volRatio.toFixed(2) + "× (needs >2×)",
+      agree: volRatio > 2 },
+    { name: dir > 0 ? "Price beyond 4h high" : "Price beyond 4h low",
+      value: last.toLocaleString() + " vs " + (dir > 0 ? hi4 : lo4).toLocaleString(),
+      agree: dir > 0 ? last > hi4 : last < lo4 },
+    { name: "4h trend", value: trend4.toFixed(2) + "% (needs " + (dir > 0 ? "+" : "−") + "0.5%)",
+      agree: dir * trend4 >= 0.5 }
+  ];
+  var agree = signals.filter(function (s) { return s.agree; }).length;
+  return { dir: dir, agree: agree, signals: signals, last: last,
+           flow15: flow15, flow60: flow60, volRatio: volRatio, trend4: trend4 };
+}
+function render(symbol) {
+  return fetchKlines(symbol).then(function (k) {
+    var r = computeSignals(k);
+    var state = r.agree >= 4 ? "FIRING" : r.agree >= 3 ? "WATCH" : "QUIET";
+    var el = document.getElementById("alarmState");
+    el.textContent = "BIG MOVE ALARM · " + state;
+    el.className = "alarm " + state.toLowerCase();
+    document.getElementById("alarmDetail").textContent =
+      r.agree + "/5 signals agree" + (r.agree >= 3
+        ? " — " + (r.dir > 0 ? "Buying" : "Selling") + " pressure. Log it in the evaluation log."
+        : " — no rule has made money after costs in testing. ABORT.");
+    document.getElementById("priceLine").textContent =
+      symbol + " last " + r.last.toLocaleString() + " · updated " + new Date().toUTCString().slice(17, 25) + " UTC";
+    document.getElementById("signals").innerHTML = r.signals.map(function (s) {
+      return '<div class="row"><span class="name">' + s.name + '</span>' +
+        '<span class="val">' + s.value + ' &nbsp;<span class="' +
+        (s.agree ? "agree" : "disagree") + '">' + (s.agree ? "AGREE" : "no") + "</span></span></div>";
+    }).join("");
+  }).catch(function (e) {
+    document.getElementById("alarmDetail").textContent =
+      "Could not fetch Binance public data (" + e.message + "). Alarm state unknown — not QUIET, unknown.";
+  });
+}
+if (typeof document !== "undefined") {
+  var sym = document.getElementById("symbol");
+  var go = function () { render(sym.value); };
+  document.getElementById("refresh").addEventListener("click", go);
+  sym.addEventListener("change", go);
+  go();
+  setInterval(go, 30000);
+}
+if (typeof module !== "undefined") module.exports = { computeSignals: computeSignals };
+</script>
+</body>
+</html>
