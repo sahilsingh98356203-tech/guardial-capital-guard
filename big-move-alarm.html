@@ -40,6 +40,7 @@ select{background:#0d1119;color:var(--txt);border:1px solid var(--line);border-r
     <div>
       <select id="symbol"><option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>BNBUSDT</option><option>XRPUSDT</option></select>
       <button id="refresh">Refresh</button>
+      <button id="notify">Enable notifications</button>
     </div>
   </div>
   <p class="note" id="priceLine"></p>
@@ -118,6 +119,16 @@ function render(symbol) {
   return fetchKlines(symbol).then(function (k) {
     var r = computeSignals(k);
     var state = r.agree >= 4 ? "FIRING" : r.agree >= 3 ? "WATCH" : "QUIET";
+    var key = state + "-" + (r.dir > 0 ? "Buying" : "Selling");
+    if (state !== "QUIET" && key !== window.__lastAlarmKey &&
+        typeof Notification !== "undefined" && Notification.permission === "granted") {
+      new Notification("GUARDIAL Big Move Alarm · " + state, {
+        body: symbol + " " + r.agree + "/5 agree · " +
+          (r.dir > 0 ? "Buying" : "Selling") + " pressure @ " + r.last.toLocaleString() +
+          ". Log it in the evaluation log. ABORT until proven."
+      });
+    }
+    window.__lastAlarmKey = key;
     var el = document.getElementById("alarmState");
     el.textContent = "BIG MOVE ALARM · " + state;
     el.className = "alarm " + state.toLowerCase();
@@ -141,6 +152,15 @@ if (typeof document !== "undefined") {
   var sym = document.getElementById("symbol");
   var go = function () { render(sym.value); };
   document.getElementById("refresh").addEventListener("click", go);
+  var nb = document.getElementById("notify");
+  if (typeof Notification === "undefined") { nb.textContent = "Notifications unsupported"; nb.disabled = true; }
+  else if (Notification.permission === "granted") nb.textContent = "Notifications on";
+  nb.addEventListener("click", function () {
+    if (typeof Notification === "undefined") return;
+    Notification.requestPermission().then(function (p) {
+      nb.textContent = p === "granted" ? "Notifications on" : "Notifications blocked";
+    });
+  });
   sym.addEventListener("change", go);
   go();
   setInterval(go, 30000);
