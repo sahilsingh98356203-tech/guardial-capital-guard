@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GUARDIAL — Dashboard</title>
+<meta name="description" content="All GUARDIAL tools, one screen. Paper evaluation only — no orders, no keys, no advice. ABORT until a rule proves itself after costs.">
+<meta property="og:title" content="GUARDIAL — Dashboard">
+<meta property="og:description" content="Does the market actually agree a big move is coming? Five signals, counted honestly.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 5 L90 20 V50 C90 75 72 90 50 97 C28 90 10 75 10 50 V20 Z' fill='%237c5cff'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0b0e14;--card:#121722;--line:#232b3d;--txt:#e8ecf4;--mut:#93a0b8;--acc:#7c5cff;--grn:#2ecc8f;--red:#ff5c7a;--amb:#ffb84d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.55 -apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:30px;margin:0 0 6px}.sub{color:var(--mut);margin:0 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin:0 0 16px}
+.alarm{font-size:34px;font-weight:800;letter-spacing:.5px}
+.quiet{color:var(--mut)}.watch{color:var(--amb)}.firing{color:var(--red)}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}.name{font-weight:600}.val{color:var(--mut);text-align:right}
+.agree{color:var(--grn);font-weight:700}.disagree{color:var(--mut)}
+button{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:15px;font-weight:700;cursor:pointer}
+a{color:#a78bfa}.note{color:var(--mut);font-size:14px}
+select{background:#0d1119;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>GUARDIAL · Dashboard</h1>
+<p class="sub">All tools, one screen. Live alarm, your evaluation verdict, capital protection. Paper-only — no orders, no keys, no advice. Trade call stays <b>ABORT</b> until a rule proves itself after costs.</p>
+
+<div class="card">
+  <div class="alarm quiet" id="alarmState">LOADING…</div>
+  <div class="note" id="alarmDetail">Fetching Binance public data…</div>
+  <p class="note" id="priceLine"></p>
+  <p class="note"><a href="./big-move-alarm.html">Open Big Move Alarm →</a> (notifications, other symbols)</p>
+</div>
+
+<div class="card">
+  <div class="alarm" id="verdict" style="font-size:24px">EVALUATION LOG</div>
+  <div class="note" id="evalDetail">Reading your log from this browser…</div>
+  <p class="note"><a href="./sovereign-eval.html">Open Alert Evaluation Log →</a> (log alerts, finalize outcomes)</p>
+</div>
+
+<div class="card">
+  <div class="row"><span class="name">Capital Guard</span><span class="val">loss limits · sizing · gate log &nbsp;<a href="./capital-guard.html">Open →</a></span></div>
+  <div class="row"><span class="name">Risk Terminal</span><span class="val">range bands · stop-hit checks &nbsp;<a href="./risk-terminal.html">Open →</a></span></div>
+  <div class="row"><span class="name">Big Move Alarm</span><span class="val">5 signals · fixed thresholds &nbsp;<a href="./big-move-alarm.html">Open →</a></span></div>
+  <div class="row"><span class="name">Alert Evaluation</span><span class="val">append-only track record &nbsp;<a href="./sovereign-eval.html">Open →</a></span></div>
+</div>
+<p class="note"><a href="./index.html">← GUARDIAL home</a> · <a href="https://github.com/sahilsingh98356203-tech/guardial-capital-guard">Code &amp; feedback</a></p>
+</div>
+<script>
+
+"use strict";
+var HOSTS = ["https://data-api.binance.vision", "https://api.binance.com"];
+function fetchKlines(symbol) {
+  var path = "/api/v3/klines?symbol=" + symbol + "&interval=1m&limit=240";
+  var attempt = function (i) {
+    return fetch(HOSTS[i] + path).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).catch(function (e) {
+      if (i + 1 < HOSTS.length) return attempt(i + 1);
+      throw e;
+    });
+  };
+  return attempt(0);
+}
+/* Pure signal computation. klines: Binance 1m rows
+   [openTime, open, high, low, close, volume, closeTime, quoteVol,
+    trades, takerBuyBase, takerBuyQuote, ignore] */
+function computeSignals(k) {
+  var n = k.length;
+  var close = k.map(function (r) { return +r[4]; });
+  var high = k.map(function (r) { return +r[2]; });
+  var low = k.map(function (r) { return +r[3]; });
+  var vol = k.map(function (r) { return +r[5]; });
+  var takerBuy = k.map(function (r) { return +r[9]; });
+  function flow(mins) {
+    var v = 0, b = 0;
+    for (var i = n - mins; i < n; i++) { v += vol[i]; b += takerBuy[i]; }
+    return v > 0 ? (2 * b - v) / v * 100 : 0; // signed %: + buying, - selling
+  }
+  var flow15 = flow(15), flow60 = flow(60);
+  var vol15 = vol.slice(n - 15).reduce(function (a, b) { return a + b; }, 0);
+  var blocks = [];
+  for (var s = 0; s + 15 <= n; s += 15)
+    blocks.push(vol.slice(s, s + 15).reduce(function (a, b) { return a + b; }, 0));
+  var avgBlock = blocks.reduce(function (a, b) { return a + b; }, 0) / blocks.length;
+  var volRatio = avgBlock > 0 ? vol15 / avgBlock : 0;
+  var hi4 = Math.max.apply(null, high.slice(0, n - 1));
+  var lo4 = Math.min.apply(null, low.slice(0, n - 1));
+  var last = close[n - 1];
+  var trend4 = (last / close[0] - 1) * 100;
+  var dir = flow15 >= 0 ? 1 : -1;
+  var signals = [
+    { name: "15m taker flow", value: flow15.toFixed(1) + "% (needs " + (dir > 0 ? "+" : "−") + "15%)",
+      agree: dir * flow15 >= 15 },
+    { name: "60m taker flow", value: flow60.toFixed(1) + "% (needs " + (dir > 0 ? "+" : "−") + "5%)",
+      agree: dir * flow60 >= 5 },
+    { name: "Volume vs normal", value: volRatio.toFixed(2) + "× (needs >2×)",
+      agree: volRatio > 2 },
+    { name: dir > 0 ? "Price beyond 4h high" : "Price beyond 4h low",
+      value: last.toLocaleString() + " vs " + (dir > 0 ? hi4 : lo4).toLocaleString(),
+      agree: dir > 0 ? last > hi4 : last < lo4 },
+    { name: "4h trend", value: trend4.toFixed(2) + "% (needs " + (dir > 0 ? "+" : "−") + "0.5%)",
+      agree: dir * trend4 >= 0.5 }
+  ];
+  var agree = signals.filter(function (s) { return s.agree; }).length;
+  return { dir: dir, agree: agree, signals: signals, last: last,
+           flow15: flow15, flow60: flow60, volRatio: volRatio, trend4: trend4 };
+}
+function render(symbol) {
+  return fetchKlines(symbol).then(function (k) {
+    var r = computeSignals(k);
+    var state = r.agree >= 4 ? "FIRING" : r.agree >= 3 ? "WATCH" : "QUIET";
+    var key = state + "-" + (r.dir > 0 ? "Buying" : "Selling");
+    if (state !== "QUIET" && key !== window.__lastAlarmKey &&
+        typeof Notification !== "undefined" && Notification.permission === "granted") {
+      new Notification("GUARDIAL Big Move Alarm · " + state, {
+        body: symbol + " " + r.agree + "/5 agree · " +
+          (r.dir > 0 ? "Buying" : "Selling") + " pressure @ " + r.last.toLocaleString() +
+          ". Log it in the evaluation log. ABORT until proven."
+      });
+    }
+    window.__lastAlarmKey = key;
+    var el = document.getElementById("alarmState");
+    el.textContent = "BIG MOVE ALARM · " + state;
+    el.className = "alarm " + state.toLowerCase();
+    document.getElementById("alarmDetail").textContent =
+      r.agree + "/5 signals agree" + (r.agree >= 3
+        ? " — " + (r.dir > 0 ? "Buying" : "Selling") + " pressure. Log it in the evaluation log."
+        : " — no rule has made money after costs in testing. ABORT.");
+    document.getElementById("priceLine").textContent =
+      symbol + " last " + r.last.toLocaleString() + " · updated " + new Date().toUTCString().slice(17, 25) + " UTC";
+    document.getElementById("signals").innerHTML = r.signals.map(function (s) {
+      return '<div class="row"><span class="name">' + s.name + '</span>' +
+        '<span class="val">' + s.value + ' &nbsp;<span class="' +
+        (s.agree ? "agree" : "disagree") + '">' + (s.agree ? "AGREE" : "no") + "</span></span></div>";
+    }).join("");
+  }).catch(function (e) {
+    document.getElementById("alarmDetail").textContent =
+      "Could not fetch Binance public data (" + e.message + "). Alarm state unknown — not QUIET, unknown.";
+  });
+}
+
+function renderAlarm(){
+  fetchKlines("BTCUSDT").then(function(k){
+    var r=computeSignals(k);
+    var state=r.agree>=4?"FIRING":r.agree>=3?"WATCH":"QUIET";
+    var el=document.getElementById("alarmState");
+    el.textContent="BIG MOVE ALARM · "+state;
+    el.className="alarm "+state.toLowerCase();
+    document.getElementById("alarmDetail").textContent=r.agree+"/5 signals agree"+
+      (r.agree>=3?" — "+(r.dir>0?"Buying":"Selling")+" pressure. Log it in the evaluation log."
+                 :" — no rule has made money after costs in testing. ABORT.");
+    document.getElementById("priceLine").textContent="BTCUSDT last "+r.last.toLocaleString()+
+      " · updated "+new Date().toUTCString().slice(17,25)+" UTC";
+  }).catch(function(){
+    document.getElementById("alarmDetail").textContent="Could not fetch Binance data — alarm state unknown, not QUIET.";
+  });
+}
+function renderEval(){
+  var el=document.getElementById("evalDetail"), v=document.getElementById("verdict");
+  try{
+    var raw=localStorage.getItem("guardial_sovereign_eval_v1");
+    if(!raw){ el.textContent="No log in this browser yet — open the evaluation log to start (demo alerts included)."; return; }
+    var state=JSON.parse(raw), alerts=state.alerts||[];
+    var fin=alerts.filter(function(a){return a.outcome&&((a.outcome.prices&&a.outcome.prices.h4>0)||a.outcome.price4h>0);});
+    var hits=0,net=0;
+    fin.forEach(function(a){
+      var p=(a.outcome.prices&&a.outcome.prices.h4)||a.outcome.price4h;
+      var fav=(p-a.price)/a.price*100*(a.side==="Selling"?-1:1);
+      if(fav>0)hits++; net+=fav-0.22;
+    });
+    var buy=alerts.filter(function(a){return a.side==="Buying";}).length;
+    v.textContent="EVALUATION · "+alerts.length+" alerts logged";
+    el.textContent=fin.length+" finalized at +4h · hits "+hits+"/"+fin.length+
+      (fin.length?" · mean net "+(net/fin.length).toFixed(3)+"%/alert after 22 bps":"")+
+      " · Buying "+buy+" / Selling "+(alerts.length-buy)+
+      ". Verdict needs 30+ finalized over 10+ days — see log for full verdict.";
+  }catch(e){ el.textContent="Could not read the log in this browser."; }
+}
+renderAlarm(); renderEval();
+setInterval(renderAlarm,30000);
+</script>
+</body>
+</html>
