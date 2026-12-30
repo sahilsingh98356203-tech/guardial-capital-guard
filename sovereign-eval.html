@@ -268,6 +268,7 @@ it never declares a proven edge.</p>
       <input id="importCsvFile" type="file" accept=".csv,text/csv"
         style="display:none">
     </label>
+    <button id="importWatcherBtn" class="secondary" type="button">Import watcher firings</button>
     <button id="reportBtn" class="secondary" type="button">Download track-record report</button>
     <button id="badgeBtn" class="secondary" type="button">Download verdict badge (SVG)</button>
     <button id="clearBtn" class="secondary" type="button">Clear all</button>
@@ -793,6 +794,34 @@ function summarize(alerts){
    overwritten; the only permitted completion is filling in horizon
    outcome prices that are still missing. An existing horizon price
    is never replaced, even by a different imported value. */
+function parseAlarmLog(text){
+  var alerts = [], invalid = 0, watch = 0;
+  String(text || "").split(/\r?\n/).forEach(function(line){
+    if (!line.trim()) return;
+    var e; try { e = JSON.parse(line); } catch (err) { invalid++; return; }
+    var r = e && e.reading;
+    if (!r || (r.state !== "FIRING" && r.state !== "WATCH")) { invalid++; return; }
+    if (r.state === "WATCH") { watch++; return; }
+    var ts = Date.parse(e.ts_utc || "");
+    var side = r.dir === "Buying" ? "Buying"
+      : r.dir === "Selling" ? "Selling" : null;
+    var price = parseFloat(r.last);
+    if (!(ts > 0) || !side || !(price > 0)) { invalid++; return; }
+    alerts.push({
+      id: "alarm-" + simpleHash(ts + "|" + side + "|" + price),
+      ts: ts, side: side, price: price, symbol: "BTCUSDT",
+      signals: typeof r.agree === "number" ? r.agree : null,
+      bandPct: null,
+      flow15: typeof r.flow15 === "number" ? r.flow15 : null,
+      flow60: typeof r.flow60 === "number" ? r.flow60 : null,
+      volX: typeof r.volRatio === "number" ? r.volRatio : null,
+      risk: null,
+      note: "Big Move Alarm FIRING recorded automatically by the " +
+        "24/7 watcher (" + (e.source || "watcher") + ").",
+      outcome: null });
+  });
+  return { alerts: alerts, invalid: invalid, watch: watch };
+}
 function mergeAlerts(existing, incoming){
   var byId = {};
   existing.forEach(function(a){ byId[a.id] = a; });
@@ -1758,6 +1787,31 @@ document.getElementById("importCsvFile")
     });
     ev.target.value = "";
   });
+function importWatcherFirings(manual){
+  var url = "https://raw.githubusercontent.com/" +
+    "sahilsingh98356203-tech/guardial-capital-guard/main/alarm-log.jsonl";
+  return fetch(url, { cache: "no-store" }).then(function(r){
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.text();
+  }).then(function(text){
+    var parsed = parseAlarmLog(text);
+    var r = mergeAlerts(state.alerts, parsed.alerts);
+    if (r.added || r.completed) { saveState(); render(); }
+    if (manual || r.added)
+      msg("dataMsg", "Watcher import: " + r.added +
+        " FIRING alert(s) added, " + r.skipped +
+        " already logged, " + parsed.watch +
+        " WATCH entr(ies) not counted as alerts. " +
+        "Outcomes finalize automatically.");
+    if (r.added) finalizeAllDue(false);
+  }).catch(function(err){
+    if (manual)
+      msg("dataMsg", "Watcher import failed: " + err.message +
+        ". The alarm log may not exist yet (created on first WATCH/FIRING).");
+  });
+}
+document.getElementById("importWatcherBtn")
+  .addEventListener("click", function(){ importWatcherFirings(true); });
 document.getElementById("reportBtn").addEventListener("click", function(){
   download("guardial-sovereign-track-record.html",
     buildReportHtml(state.alerts, new Date().toISOString()),
@@ -1798,6 +1852,16 @@ function runSelfTests(){
     ["profitable needs > costs", isProfitable("Selling", 100, 99.7) &&
       !isProfitable("Selling", 100, 99.9)],
     ["median even count", median([1,2,3,4]) === 2.5],
+    ["alarm log import FIRING only", (function(){
+      var t = parseAlarmLog(
+        '{"ts_utc":"2026-12-30T02:32:00Z","source":"x","reading":' +
+        '{"state":"FIRING","agree":4,"dir":"Buying","last":48419.85,' +
+        '"flow15":24.5,"flow60":19.5,"volRatio":2.68}}\n' +
+        '{"ts_utc":"2026-12-30T03:00:00Z","reading":' +
+        '{"state":"WATCH","agree":3,"dir":"Selling","last":48000}}');
+      return t.alerts.length === 1 && t.watch === 1 &&
+        t.alerts[0].side === "Buying" && t.alerts[0].signals === 4;
+    })()],
     ["mean empty = null", mean([]) === null],
     ["verdict: 4 finalized = insufficient",
       verdict(summarize(seedAlerts().map(function(a){
@@ -1962,6 +2026,7 @@ render();
    needed; failures stay pending and retry on the next cycle. */
 setTimeout(function(){ finalizeAllDue(false); }, 1500);
 setInterval(function(){ finalizeAllDue(false); }, 5 * 60 * 1000);
+setTimeout(function(){ importWatcherFirings(false); }, 2500);
 recoverFromIdb();
 requestPersistentStorage();
 refreshBaseRate();
