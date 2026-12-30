@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GUARDIAL Paper Trading — Sovereign Signals</title>
+<meta name="description" content="Automatic paper trading from GUARDIAL Sovereign signals. TradingView-style cost model, Binance prices, paper only — no real orders.">
+<style>
+:root{--bg:#0b0e1a;--card:#141830;--line:#262b52;--txt:#e8eaf6;--mut:#9aa0c3;--buy:#00e599;--sell:#ff3b5c;--gold:#ffd966}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:26px;margin:8px 0 4px}.sub{color:var(--mut);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:#0e1226;border:1px solid var(--line);border-radius:10px;padding:12px}
+.stat b{display:block;font-size:20px}.stat span{color:var(--mut);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}.buy{color:var(--buy)}.sell{color:var(--sell)}
+.pos{color:var(--buy)}.neg{color:var(--sell)}.small{color:var(--mut);font-size:12px;line-height:1.55}
+label{font-size:12px;color:var(--mut)}input{background:#0e1226;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px;width:90px}
+button{background:var(--gold);border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
+a{color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="small"><a href="./index.html">← GUARDIAL</a> · <a href="./sovereign-eval.html">Sovereign Evaluation Log</a> · <a href="./dashboard.html">Dashboard</a></p>
+<h1>Paper Trading — Sovereign Signals</h1>
+<p class="sub">Automatic paper trades from real GUARDIAL Sovereign signals. Paper only: no real orders, no exchange keys, no live trading.</p>
+
+<div class="card">
+<div id="tvchart" style="height:380px"></div>
+<p class="small">Chart by TradingView (BINANCE:BTCUSDT) — the same chart traders trust. Simulation below uses Binance public candle closes, so every fill can be checked against this chart.</p>
+</div>
+
+<div class="card">
+<h3>Cost model (TradingView-style)</h3>
+<p class="small">TradingView's paper simulator charges commission per order and fills with slippage; it cannot be driven by external signals, so this page replicates those conventions openly instead of claiming to be TradingView. Defaults match GUARDIAL's 22 bps round-trip convention: 0.10% commission per side + 0.01% slippage per side. Change them and re-run — assumptions are never hidden.</p>
+<label>Capital (USDT) <input id="capital" type="number" value="10000"></label>
+<label>Position % <input id="pospct" type="number" value="25"></label>
+<label>Commission %/side <input id="comm" type="number" step="0.01" value="0.10"></label>
+<label>Slippage %/side <input id="slip" type="number" step="0.01" value="0.01"></label>
+<label>Exit after hours <input id="exitH" type="number" value="4"></label>
+<button id="runBtn" type="button">Re-run simulation</button>
+<p class="small">Rules (frozen): Sovereign <b>Buying</b> opens a long paper position at the signal price (plus slippage). Sovereign <b>Selling</b> closes any open long (Spot-safe, no shorts) or abstains. Otherwise the position exits at the fixed horizon close. One position at a time. Commission charged on entry and exit notional.</p>
+</div>
+
+<div class="card"><div class="grid" id="stats"></div>
+<p class="small" id="verdict"></p>
+<canvas id="equity" width="920" height="220" style="width:100%"></canvas></div>
+
+<div class="card"><h3>Paper trades</h3><div style="overflow-x:auto"><table>
+<thead><tr><th>Entry (UTC)</th><th>Side</th><th>Entry</th><th>Exit (UTC)</th><th>Exit</th><th>Reason</th><th>Net P&amp;L</th><th>Equity</th></tr></thead>
+<tbody id="trades"><tr><td colspan="8">Loading Sovereign signals…</td></tr></tbody></table></div>
+<p class="small" id="note"></p></div>
+</div>
+
+<script src="https://s3.tradingview.com/tv.js"></script>
+<script>
+"use strict";
+if (window.TradingView) new TradingView.widget({container_id:"tvchart",symbol:"BINANCE:BTCUSDT",interval:"15",theme:"dark",style:"1",locale:"en",autosize:true,hide_side_toolbar:false,allow_symbol_change:false});
+var LOG_URL="https://raw.githubusercontent.com/sahilsingh98356203-tech/guardial-capital-guard/main/sovereign-log.jsonl";
+function fmt(n,d){return Number(n).toLocaleString(undefined,{minimumFractionDigits:d==null?2:d,maximumFractionDigits:d==null?2:d});}
+function candleClose(ts){
+  var url="https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1m&startTime="+ts+"&limit=1";
+  return fetch(url).then(function(r){return r.json();}).then(function(k){
+    if(!k||!k[0]||k[0][0]!==ts) throw new Error("candle mismatch");
+    return parseFloat(k[0][4]);});
+}
+function loadSignals(){
+  return fetch(LOG_URL,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text();})
+  .then(function(text){
+    var out=[];
+    text.split(/\n/).forEach(function(line){line=line.trim();if(!line)return;
+      try{var e=JSON.parse(line),r=e.reading||{},ts=Date.parse(e.ts_utc||"");
+        if(ts>0&&r.last>0&&(e.side==="Buying"||e.side==="Selling"))
+          out.push({ts:ts,side:e.side,price:r.last,score:r.score,conf:r.confidence});
+      }catch(err){}});
+    out.sort(function(a,b){return a.ts-b.ts;});
+    return out;});
+}
+function simulate(signals,opts){
+  var equity=opts.capital,trades=[],open=null,pending=[];
+  function closeTrade(exitTs,exitPrice,reason){
+    var qty=open.notional/open.entryFill;
+    var proceeds=qty*exitPrice*(1-opts.slip/100);
+    var exitComm=proceeds*opts.comm/100;
+    var pnl=(proceeds-exitComm)-open.notional-open.entryComm;
+    equity+=pnl;
+    trades.push({entryTs:open.ts,side:"Buying",entry:open.price,exitTs:exitTs,exit:exitPrice,reason:reason,pnl:pnl,equity:equity});
+    open=null;
+  }
+  var chain=Promise.resolve();
+  signals.forEach(function(s){
+    chain=chain.then(function(){
+      if(open&&s.ts>=open.exitTs){
+        return candleClose(open.exitTs).then(function(px){closeTrade(open.exitTs,px,"horizon +"+opts.exitH+"h");});
+      }
+    }).then(function(){
+      if(s.side==="Buying"&&!open){
+        var notional=equity*opts.pospct/100;
+        open={ts:s.ts,price:s.price,entryFill:s.price*(1+opts.slip/100),notional:notional,
+              entryComm:notional*opts.comm/100,exitTs:Math.floor((s.ts+opts.exitH*3600000)/60000)*60000};
+      }else if(s.side==="Selling"&&open){
+        closeTrade(s.ts,s.price,"Sovereign Selling");
+      }
+    });
+  });
+  return chain.then(function(){
+    if(open){
+      if(Date.now()>=open.exitTs){
+        return candleClose(open.exitTs).then(function(px){closeTrade(open.exitTs,px,"horizon +"+opts.exitH+"h");})
+          .then(function(){return{trades:trades,equity:equity,open:null};});
+      }
+      return{trades:trades,equity:equity,open:open};
+    }
+    return{trades:trades,equity:equity,open:null};
+  });
+}
+function render(res,signals,opts){
+  var wins=res.trades.filter(function(t){return t.pnl>0;}).length;
+  var pnl=res.equity-opts.capital;
+  var stats=[["Equity",fmt(res.equity)+" USDT"],["Net P&L",(pnl>=0?"+":"")+fmt(pnl)],
+    ["Closed trades",res.trades.length],["Win rate",res.trades.length?fmt(wins/res.trades.length*100,0)+"%":"—"],
+    ["Sovereign signals",signals.length],["Open position",res.open?"LONG @ "+fmt(res.open.price):"none"]];
+  document.getElementById("stats").innerHTML=stats.map(function(s){
+    return '<div class="stat"><b>'+s[1]+'</b><span>'+s[0]+'</span></div>';}).join("");
+  document.getElementById("verdict").textContent=res.trades.length<30?
+    "INSUFFICIENT EVIDENCE — paper P&L on "+res.trades.length+" closed trade(s) proves nothing yet. Verdict needs 30+ signals over 10+ days, same gate as the evaluation log.":
+    "30+ closed paper trades: compare against the evaluation log verdict before trusting any of this.";
+  document.getElementById("trades").innerHTML=res.trades.length?res.trades.map(function(t){
+    return "<tr><td>"+new Date(t.entryTs).toISOString().slice(0,16).replace("T"," ")+"</td>"+
+    '<td class="buy">'+t.side+"</td><td>"+fmt(t.entry)+"</td><td>"+
+    new Date(t.exitTs).toISOString().slice(0,16).replace("T"," ")+"</td><td>"+fmt(t.exit)+
+    "</td><td>"+t.reason+'</td><td class="'+(t.pnl>=0?"pos":"neg")+'">'+(t.pnl>=0?"+":"")+fmt(t.pnl)+
+    "</td><td>"+fmt(t.equity)+"</td></tr>";}).join(""):
+    '<tr><td colspan="8">No closed paper trades yet. '+(res.open?"A long position is open from the latest Sovereign Buying signal; it exits at the horizon or on a Selling signal.":"Waiting for the next Sovereign signal.")+"</td></tr>";
+  document.getElementById("note").textContent="Signals source: public sovereign-log.jsonl (auto-captured Sovereign STRONG verdicts). Exit prices: Binance 1m candle closes at the exact horizon minute. Costs: "+opts.comm+"% commission + "+opts.slip+"% slippage per side.";
+  var c=document.getElementById("equity"),x=c.getContext("2d");
+  x.clearRect(0,0,c.width,c.height);
+  var pts=[opts.capital].concat(res.trades.map(function(t){return t.equity;}));
+  if(pts.length<2){x.fillStyle="#9aa0c3";x.fillText("Equity curve appears after the first closed trade.",20,40);return;}
+  var lo=Math.min.apply(null,pts),hi=Math.max.apply(null,pts),pad=(hi-lo)*0.1||1;
+  x.strokeStyle="#ffd966";x.lineWidth=2;x.beginPath();
+  pts.forEach(function(v,i){var px=20+i*(c.width-40)/(pts.length-1),py=c.height-20-(v-lo+pad)/(hi-lo+2*pad)*(c.height-40);
+    i?x.lineTo(px,py):x.moveTo(px,py);});
+  x.stroke();
+}
+function run(){
+  var opts={capital:parseFloat(document.getElementById("capital").value)||10000,
+    pospct:parseFloat(document.getElementById("pospct").value)||25,
+    comm:parseFloat(document.getElementById("comm").value)||0,
+    slip:parseFloat(document.getElementById("slip").value)||0,
+    exitH:parseFloat(document.getElementById("exitH").value)||4};
+  loadSignals().then(function(signals){
+    return simulate(signals,opts).then(function(res){render(res,signals,opts);});
+  }).catch(function(e){
+    document.getElementById("trades").innerHTML='<tr><td colspan="8">Could not load signals: '+e.message+"</td></tr>";});
+}
+document.getElementById("runBtn").addEventListener("click",run);
+run(); setInterval(run,120000);
+</script>
+</body>
+</html>
