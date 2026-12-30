@@ -915,6 +915,15 @@ function verdict(s){
 /* ============ App: state, rendering, actions ============ */
 var STORE_KEY = "guardial_sovereign_eval_v1";
 var state = loadState();
+/* Sovereign-only sample (owner decision 2026-12-31): remove every
+   non-Sovereign alert (alarm / CSV / manual) on load. The Big Move
+   Alarm remains only as the +/-1h agreement witness. */
+(function(){
+  var before = state.alerts.length;
+  state.alerts = state.alerts.filter(function(a){
+    return alertSource(a) === "sovereign"; });
+  if (state.alerts.length !== before) saveState();
+})();
 
 function seedAlerts(){
   /* Four real example alerts recorded from GUARDIAL Sovereign in
