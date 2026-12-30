@@ -34,6 +34,18 @@ a{color:var(--gold)}
 </div>
 
 <div class="card">
+<h3>In simple words</h3>
+<p class="small">This page trades with fake money, automatically, using real GUARDIAL Sovereign signals and real Bitcoin prices. No real money is used. No real orders are placed.</p>
+<p class="small"><b>How it works:</b> When Sovereign says <b class="buy">Buying</b>, we open a paper trade. We close the trade when one of these happens first:</p>
+<p class="small">1. Price goes <b>up 1%</b> — we take profit and exit happy.<br>
+2. Price goes <b>down 0.5%</b> — we stop the loss and exit safe.<br>
+3. Sovereign says <b class="sell">Selling</b> — we exit.<br>
+4. <b>24 hours</b> finish — we exit anyway. We never wait forever.</p>
+<p class="small">We do not exit just because 4 hours or 24 hours passed. We exit because price reached our target or our stop. The clock is only a safety limit.</p>
+<p class="small">Every trade pays trading cost, like real trading. All trades are shown below with profit or loss. Nothing is hidden. Until we have 30+ trades, we honestly say: <b>not proven yet</b>.</p>
+</div>
+
+<div class="card">
 <h3>Cost model (TradingView-style)</h3>
 <p class="small">TradingView's paper simulator charges commission per order and fills with slippage; it cannot be driven by external signals, so this page replicates those conventions openly instead of claiming to be TradingView. Defaults match GUARDIAL's 22 bps round-trip convention: 0.10% commission per side + 0.01% slippage per side. Change them and re-run — assumptions are never hidden.</p>
 <label>Capital (USDT) <input id="capital" type="number" value="10000"></label>
