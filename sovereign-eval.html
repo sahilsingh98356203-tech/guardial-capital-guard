@@ -723,6 +723,14 @@ function parseAlertsCsv(text){
   return { alerts: alerts, invalid: invalid, error: null };
 }
 
+function alertSource(a){
+  if (!a) return "manual";
+  if (String(a.id || "").indexOf("alarm-") === 0) return "alarm";
+  if (/Big Move Alarm FIRING/.test(a.note || "")) return "alarm";
+  if (/GUARDIAL Sovereign/.test(a.note || "")) return "sovereign";
+  if (String(a.id || "").indexOf("csv-") === 0) return "csv";
+  return "manual";
+}
 function summarize(alerts){
   function priceAt(a, key){ return outcomePrices(a)[key]; }
   var fin = alerts.filter(function(a){ return priceAt(a, "h4") > 0; });
@@ -1098,14 +1106,21 @@ function render(){
       "typical alert, after costs") +
     sideStat("Selling") + sideStat("Buying");
 
-  document.getElementById("baselineNote").textContent = s.finalized ?
+  var srcCounts = { sovereign: 0, alarm: 0, csv: 0, manual: 0 };
+  state.alerts.forEach(function(a){ srcCounts[alertSource(a)]++; });
+  var srcNote = " Sample by source: Sovereign alerts " +
+    srcCounts.sovereign + ", Big Move Alarm FIRINGs " + srcCounts.alarm +
+    ", CSV imports " + srcCounts.csv + ", manual/quick-log " +
+    srcCounts.manual + ". Different signal producers — the combined " +
+    "verdict mixes them; judge each source on its own count.";
+  document.getElementById("baselineNote").textContent = (s.finalized ?
     "Baselines: always-abstain (ABORT) = 0.00% per alert. Following " +
     "every finalized alert net of costs = " + fmtPct(s.meanNet) +
     " mean per alert. Beating abstention is the bar — not beating zero " +
     "before costs." :
     "Baselines once alerts finalize: always-abstain (ABORT) = 0.00% " +
     "per alert; coin-flip hit rate = 50%. A rule must beat both, " +
-    "after costs, to earn anything.";
+    "after costs, to earn anything.") + srcNote;
   document.getElementById("overlapNote").textContent = s.overlaps ?
     "Dependence warning: " + s.overlaps + " finalized alert(s) fall " +
     "within 4h of the previous alert, so their outcome windows overlap. " +
