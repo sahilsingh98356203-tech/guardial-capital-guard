@@ -1,1 +1,124 @@
+# GUARDIAL Big Move Alarm — 24/7 server-side watcher.
+# Runs on GitHub's machines every 5 minutes, checking once a minute inside
+# each run, so recording does not depend on an open browser tab, the
+# trader's device, or any single web page. WATCH/FIRING entries are
+# appended to alarm-log.jsonl (state-change, or 1h cooldown per
+# state+direction) and an issue is opened so GitHub notifies the owner.
+# Paper-only: public Binance data, no keys, no orders, ABORT until proven.
+name: GUARDIAL Big Move Alarm
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: big-move-alarm
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check 5 signals every minute, record WATCH/FIRING
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - << 'PY'
+          import json, os, time, datetime, subprocess, urllib.request
 
+          def reading_now():
+              url = ("https://data-api.binance.vision/api/v3/klines"
+                     "?symbol=BTCUSDT&interval=1m&limit=240")
+              k = json.load(urllib.request.urlopen(url, timeout=15))
+              n = len(k)
+              close = [float(r[4]) for r in k]
+              high = [float(r[2]) for r in k]
+              low = [float(r[3]) for r in k]
+              vol = [float(r[5]) for r in k]
+              tb = [float(r[9]) for r in k]
+              def flow(m):
+                  v = sum(vol[n-m:n]); b = sum(tb[n-m:n])
+                  return (2*b - v) / v * 100 if v > 0 else 0
+              f15, f60 = flow(15), flow(60)
+              vol15 = sum(vol[n-15:n])
+              blocks = [sum(vol[s:s+15]) for s in range(0, n-14, 15)]
+              vr = vol15 / (sum(blocks)/len(blocks)) if blocks else 0
+              hi4, lo4, last = max(high[:n-1]), min(low[:n-1]), close[n-1]
+              trend = (last/close[0] - 1) * 100
+              d = 1 if f15 >= 0 else -1
+              agree = sum([d*f15 >= 15, d*f60 >= 5, vr > 2,
+                           (last > hi4 if d > 0 else last < lo4),
+                           d*trend >= 0.5])
+              state = ("FIRING" if agree >= 4 else
+                       "WATCH" if agree >= 3 else "QUIET")
+              return {"state": state, "agree": agree,
+                      "dir": "Buying" if d > 0 else "Selling",
+                      "last": last, "flow15": round(f15, 1),
+                      "flow60": round(f60, 1), "volRatio": round(vr, 2),
+                      "trend4": round(trend, 2)}
+
+          def last_recorded():
+              if os.path.exists("alarm-log.jsonl"):
+                  lines = [l for l in open("alarm-log.jsonl") if l.strip()]
+                  if lines:
+                      return json.loads(lines[-1])
+              return None
+
+          recorded = []
+          for i in range(5):
+              now = datetime.datetime.now(datetime.timezone.utc)
+              try:
+                  r = reading_now()
+              except Exception as e:
+                  print(now.isoformat(), "check failed:", e)
+                  r = None
+              if r:
+                  print(now.isoformat(), json.dumps(r))
+                  if r["state"] != "QUIET":
+                      last = last_recorded()
+                      dup = False
+                      if last and last["reading"]["state"] == r["state"] \
+                         and last["reading"]["dir"] == r["dir"]:
+                          age = (now - datetime.datetime.fromisoformat(
+                              last["ts_utc"].replace("Z", "+00:00"))
+                              ).total_seconds()
+                          dup = age < 3600
+                      if not dup:
+                          entry = {"ts_utc": now.strftime(
+                                       "%Y-%m-%dT%H:%M:%SZ"),
+                                   "source": "github-actions",
+                                   "reading": r}
+                          with open("alarm-log.jsonl", "a") as f:
+                              f.write(json.dumps(entry) + "\n")
+                          recorded.append(entry)
+              if i < 4:
+                  time.sleep(60)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("recorded=%d\n" % len(recorded))
+          for entry in recorded:
+              r = entry["reading"]
+              title = ("Big Move Alarm %s %s %d/5 @ %s"
+                       % (r["state"], r["dir"], r["agree"], r["last"]))
+              body = ("Recorded automatically by the 24/7 watcher "
+                      "(paper-only, accuracy unmeasured, ABORT until "
+                      "proven).\n\n```json\n%s\n```\n"
+                      "Evaluation log: https://sahilsingh98356203-tech."
+                      "github.io/guardial-capital-guard/"
+                      "sovereign-eval.html"
+                      % json.dumps(entry, indent=2))
+              subprocess.run(["gh", "issue", "create", "--title", title,
+                              "--body", body], check=False)
+          PY
+      - name: Commit alarm log
+        if: steps.check.outputs.recorded != '0'
+        run: |
+          git config user.name "guardial-alarm"
+          git config user.email "actions@github.com"
+          git add alarm-log.jsonl
+          git diff --cached --quiet || git commit -m "alarm: record WATCH/FIRING"
+          git push || (git pull --rebase && git push)
