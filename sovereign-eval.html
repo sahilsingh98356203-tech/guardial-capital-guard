@@ -154,6 +154,32 @@ it never declares a proven edge.</p>
 </section>
 
 <section class="card">
+  <h2>24–48h exit policy (diagnostic — verdict uses +4h only)</h2>
+  <div class="scroll">
+  <table>
+    <thead><tr>
+      <th class="l">Exit policy</th><th>n</th><th>Profitable</th>
+      <th>Mean net %</th><th>Median net %</th>
+    </tr></thead>
+    <tbody id="exitPolicyRows"></tbody>
+  </table>
+  </div>
+  <p class="note" id="exitPolicyNote"></p>
+  <p class="note">Frozen 2026-12-30, before any fresh-alert outcomes under
+  this rule were examined. At +24h: exit if net return is under +0.50%,
+  if the gross move is already +3.00% or more (overextended), or if the
+  last-4h trend is no longer aligned; otherwise hold toward +48h with a
+  protective stop that locks half the +24h net profit (checked on 5m
+  closes). Compared on the same alerts against exiting at +24h and
+  holding blindly to +48h, all net of the same 0.22% costs charged once.
+  First hypothesis test on 250 overlapping Mirror signals (Dec 6–7):
+  conditional was worst of the three (−0.87% mean vs −0.80% exit-24h) —
+  shown here so the rule must earn its way back on fresh alerts, not on
+  retuned thresholds. Alerts finalized before this feature: use
+  “Finalize all due outcomes” to backfill the exit-policy data.</p>
+</section>
+
+<section class="card">
   <h2>Log a new alert (append-only)</h2>
   <p class="note">Record the alert exactly as Sovereign shows it, at trigger
   time. Alerts cannot be edited afterwards — that is the point. Copy the
@@ -336,6 +362,51 @@ function favourablePct(side, from, to){
 function netPct(side, from, to){ return favourablePct(side, from, to) - COST_PCT; }
 function isHit(side, from, to){ return favourablePct(side, from, to) > 0; }
 function isProfitable(side, from, to){ return favourablePct(side, from, to) > COST_PCT; }
+
+/* 24-48h exit policy (frozen 2026-12-30, diagnostic only).
+   pathCloses: 5m closes from +24h to +48h, in order. */
+function exitPolicy(side, entry, p20, p24, p48, pathCloses){
+  var net24 = netPct(side, entry, p24);
+  var gross24 = favourablePct(side, entry, p24);
+  var last4h = favourablePct(side, p20, p24);
+  if (net24 < 0.50)
+    return { reason: "exit24_small_or_negative", netPct: net24 };
+  if (gross24 >= 3.00)
+    return { reason: "exit24_overextended", netPct: net24 };
+  if (last4h <= 0)
+    return { reason: "exit24_trend_not_aligned", netPct: net24 };
+  var stopNet = 0.5 * net24;
+  for (var i = 0; i < (pathCloses || []).length; i++){
+    var v = netPct(side, entry, pathCloses[i]);
+    if (v <= stopNet)
+      return { reason: "hold48_stopped_lock_half", netPct: v };
+  }
+  return { reason: "hold48_full", netPct: netPct(side, entry, p48) };
+}
+function exitPolicyStats(alerts){
+  var rows = alerts.filter(function(a){
+    var p = outcomePrices(a);
+    return p.h24 > 0 && p.h48 > 0 && a.outcome &&
+      a.outcome.exitPolicy && typeof a.outcome.exitPolicy.netPct === "number";
+  });
+  function pack(vals){
+    return { n: vals.length,
+      profitable: vals.filter(function(v){ return v > 0; }).length,
+      meanNet: mean(vals), medianNet: median(vals) };
+  }
+  var reasons = {};
+  rows.forEach(function(a){
+    var r = a.outcome.exitPolicy.reason;
+    reasons[r] = (reasons[r] || 0) + 1;
+  });
+  return { n: rows.length, reasons: reasons,
+    exit24: pack(rows.map(function(a){
+      return netPct(a.side, a.price, outcomePrices(a).h24); })),
+    hold48: pack(rows.map(function(a){
+      return netPct(a.side, a.price, outcomePrices(a).h48); })),
+    conditional: pack(rows.map(function(a){
+      return a.outcome.exitPolicy.netPct; })) };
+}
 
 function wilson(k, n, z){
   z = z || 1.96;
@@ -1036,6 +1107,30 @@ function render(){
         "'>" + fmtPct(h.medianNet) + "</td></tr>";
     }).join("");
 
+  var ep = exitPolicyStats(state.alerts);
+  document.getElementById("exitPolicyRows").innerHTML =
+    [["Exit at +24h", ep.exit24],
+     ["Hold blindly to +48h", ep.hold48],
+     ["Conditional 24–48h policy", ep.conditional]
+    ].map(function(pair){
+      var h = pair[1];
+      return "<tr><td class='l'>" + pair[0] + "</td><td>" + h.n +
+        "</td><td>" + (h.n ? h.profitable + "/" + h.n : "—") +
+        "</td><td class='" +
+        (h.meanNet === null ? "" : h.meanNet >= 0 ? "pos" : "neg") +
+        "'>" + fmtPct(h.meanNet) + "</td><td class='" +
+        (h.medianNet === null ? "" : h.medianNet >= 0 ? "pos" : "neg") +
+        "'>" + fmtPct(h.medianNet) + "</td></tr>";
+    }).join("");
+  document.getElementById("exitPolicyNote").textContent = ep.n
+    ? "Based on " + ep.n + " alert(s) with +24h, +48h and exit-policy " +
+      "data. Decisions: " + Object.keys(ep.reasons).map(function(r){
+        return r + " ×" + ep.reasons[r]; }).join(", ") +
+      ". Overlapping alerts are not independent trades; judge only " +
+      "after 30+ alerts over 10+ days, both sides."
+    : "No alerts have complete 24–48h exit-policy data yet. It fills in " +
+      "automatically when an alert passes +48h and outcomes are finalized.";
+
   document.getElementById("progressNote").textContent =
     "Progress to a verdict: " + s.finalized + "/30 finalized alerts, " +
     s.independentDays + "/10 independent days, " + s.episodes +
@@ -1189,9 +1284,30 @@ function dueMissingContext(a){
     due.push("window");
   return due;
 }
+function dueMissingExitPolicy(a){
+  return Date.now() >= a.ts + 2 * DAY_MS &&
+    !(a.outcome && a.outcome.exitPolicy);
+}
 function hasDueWork(a){
   return dueMissingHorizons(a).length > 0 ||
-    dueMissingContext(a).length > 0;
+    dueMissingContext(a).length > 0 ||
+    dueMissingExitPolicy(a);
+}
+function fetchExitPolicy(a, prices){
+  var start = Math.floor((a.ts + 20 * 3600000) / 300000) * 300000;
+  return fetchKlines(start, "5m", 340, a.symbol).then(function(rows){
+    if (!rows.length || rows[0][0] !== start)
+      throw new Error("candle open time mismatch");
+    var p20 = parseFloat(rows[0][4]);
+    var path = rows.filter(function(r){
+      return r[0] >= a.ts + DAY_MS - 300000 &&
+             r[0] <= a.ts + 2 * DAY_MS;
+    }).map(function(r){ return parseFloat(r[4]); });
+    if (!(p20 > 0) || !path.length || !(prices.h24 > 0) ||
+        !(prices.h48 > 0))
+      throw new Error("incomplete exit-policy data");
+    return exitPolicy(a.side, a.price, p20, prices.h24, prices.h48, path);
+  });
 }
 function fetchOutcome(a){
   var due = dueMissingHorizons(a);
@@ -1202,12 +1318,18 @@ function fetchOutcome(a){
       if (a.context && a.context[k] > 0) context[k] = a.context[k];
     });
   var fetched = [], failed = [];
+  var exitPol = (a.outcome && a.outcome.exitPolicy) || null;
   var jobs = due.map(function(h){
     return function(){
       return candleCloseAt(a.ts + h.ms, a.symbol).then(function(close){
         prices[h.key] = close; fetched.push(h.key);
       }).catch(function(){ failed.push(h.key); });
     };
+  });
+  if (dueMissingExitPolicy(a)) jobs.push(function(){
+    return fetchExitPolicy(a, prices).then(function(ep){
+      exitPol = ep; fetched.push("exitPolicy");
+    }).catch(function(){ failed.push("exitPolicy"); });
   });
   dueMissingContext(a).forEach(function(k){
     if (k === "window") jobs.push(function(){
@@ -1230,6 +1352,7 @@ function fetchOutcome(a){
         finalizedAtUtc: new Date().toISOString(), source: "binance" };
       if (prices.h4 > 0) outcome.price4h = prices.h4;
       if (prices.h24 > 0) outcome.price24h = prices.h24;
+      if (exitPol) outcome.exitPolicy = exitPol;
       return Promise.resolve({ outcome: outcome, context: context,
         fetched: fetched, failed: failed });
     }
@@ -1270,6 +1393,7 @@ function manualFinalize4h(a, why){
   if (!(p > 0)) { msg("dataMsg", "Invalid price — not finalized."); return; }
   var prices = outcomePrices(a); prices.h4 = p;
   a.outcome = { prices: prices, price4h: p,
+    exitPolicy: (a.outcome && a.outcome.exitPolicy) || null,
     price24h: prices.h24 > 0 ? prices.h24 : null,
     finalizedAtUtc: new Date().toISOString(), source: "manual" };
   saveState(); render();
@@ -1772,6 +1896,23 @@ function runSelfTests(){
           p.alerts[1].symbol === "ETHUSDT" &&
           p.alerts[0].id === again.alerts[0].id &&
           p.alerts[0].note === "flow, extreme";
+      })()],
+    ["exit policy: small/negative at 24h exits", (function(){
+        var r = exitPolicy("Buying", 100, 100, 100.3, 110, [105]);
+        return r.reason === "exit24_small_or_negative" &&
+          approx(r.netPct, 0.08);
+      })()],
+    ["exit policy: overextended and trend exits", (function(){
+        var a = exitPolicy("Buying", 100, 102, 103.5, 110, [105]);
+        var b = exitPolicy("Buying", 100, 102, 101, 110, [105]);
+        return a.reason === "exit24_overextended" &&
+          b.reason === "exit24_trend_not_aligned";
+      })()],
+    ["exit policy: hold locks half on stop", (function(){
+        var r = exitPolicy("Buying", 100, 100.5, 101.22, 103,
+          [101.5, 100.6, 102]);
+        return r.reason === "hold48_stopped_lock_half" &&
+          approx(r.netPct, 0.38);
       })()],
     ["badge and report carry verdict + limits", (function(){
         var s = summarize([]);
