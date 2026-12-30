@@ -227,7 +227,8 @@ it never declares a proven edge.</p>
   <h2>Alerts</h2>
   <div class="row" style="margin:0 0 10px">
     <button id="finalizeAllBtn" type="button">Finalize all due outcomes</button>
-    <span class="small">Fetches every due-but-unrecorded horizon outcome
+    <span class="small">Runs automatically on page open and every 5 minutes while open.
+    Fetches every due-but-unrecorded horizon outcome
     (+15m / +1h / +4h / +24h / +48h) plus auto-context (pre-alert move,
     best/worst excursion inside +4h) from Binance public data, one at
     a time. Failures stay pending — never estimated.</span>
@@ -1196,9 +1197,20 @@ function render(){
       ? '<button class="small" data-finalize="' + esc(a.id) +
         '">Finalize</button>'
       : "";
+    var decision = fin
+      ? "<div class='small'><b>+4h decision: " +
+        (isProfitable(a.side, a.price, prices.h4)
+          ? "hit · profitable"
+          : isHit(a.side, a.price, prices.h4)
+            ? "hit · costs ate it" : "miss") +
+        " · net " + fmtPct(net) + "</b></div>"
+      : due
+        ? "<div class='small'><b>decision due — finalizing automatically…</b></div>"
+        : "<div class='small'>decision at +4h (" +
+          fmtTs(a.ts + HORIZON_MS) + ")</div>";
     return "<tr><td class='l'>" + fmtTs(a.ts) +
       (a.note ? "<div class='small'>" + esc(a.note) + "</div>" : "") +
-      contextLine(a) +
+      decision + contextLine(a) +
       "</td><td class='l'><span class='badge " +
       (a.side === "Selling" ? "b-sell" : "b-buy") + "'>" + a.side +
       "</span> <span class='small'>" + esc(a.symbol || "BTCUSDT") +
@@ -1400,37 +1412,42 @@ function manualFinalize4h(a, why){
   msg("dataMsg", "Finalized +4h manually at " + fmtPrice(p) + ".");
 }
 
-document.getElementById("finalizeAllBtn")
-  .addEventListener("click", function(){
-    var ready = state.alerts.filter(hasDueWork)
-      .sort(function(a,b){ return a.ts - b.ts; });
-    if (!ready.length){
-      msg("dataMsg", "No pending outcomes or context are due yet.");
+var autoFinalizing = false;
+function finalizeAllDue(manual){
+  if (autoFinalizing) return;
+  var ready = state.alerts.filter(hasDueWork)
+    .sort(function(a,b){ return a.ts - b.ts; });
+  if (!ready.length){
+    if (manual) msg("dataMsg", "No pending outcomes or context are due yet.");
+    return;
+  }
+  autoFinalizing = true;
+  var btn = document.getElementById("finalizeAllBtn");
+  btn.disabled = true;
+  var done = 0, failed = 0;
+  function next(i){
+    if (i >= ready.length){
+      autoFinalizing = false;
+      btn.disabled = false;
+      saveState(); render();
+      msg("dataMsg", (manual ? "Finalize-all" : "Auto-finalize") +
+        " complete: " + done + " item(s) recorded, " + failed +
+        " failed (still pending, not estimated).");
       return;
     }
-    var btn = document.getElementById("finalizeAllBtn");
-    btn.disabled = true;
-    var done = 0, failed = 0;
-    function next(i){
-      if (i >= ready.length){
-        btn.disabled = false;
-        saveState(); render();
-        msg("dataMsg", "Finalize-all complete: " + done +
-          " item(s) recorded, " + failed +
-          " failed (still pending, not estimated).");
-        return;
-      }
-      msg("dataMsg", "Finalizing alert " + (i+1) + " of " +
-        ready.length + " (" + fmtTs(ready[i].ts) + ")…");
-      fetchOutcome(ready[i]).then(function(r){
-        ready[i].outcome = r.outcome;
-        ready[i].context = r.context;
-        done += r.fetched.length; failed += r.failed.length;
-        saveState(); render(); next(i+1);
-      });
-    }
-    next(0);
-  });
+    msg("dataMsg", "Finalizing alert " + (i+1) + " of " +
+      ready.length + " (" + fmtTs(ready[i].ts) + ")…");
+    fetchOutcome(ready[i]).then(function(r){
+      ready[i].outcome = r.outcome;
+      ready[i].context = r.context;
+      done += r.fetched.length; failed += r.failed.length;
+      saveState(); render(); next(i+1);
+    }).catch(function(){ failed++; next(i+1); });
+  }
+  next(0);
+}
+document.getElementById("finalizeAllBtn")
+  .addEventListener("click", function(){ finalizeAllDue(true); });
 
 /* ---- Market base rate (trailing 30d of ordinary 4h windows) ---- */
 var BASE_KEY = "guardial_sovereign_baserate_v1";
@@ -1939,6 +1956,12 @@ function runSelfTests(){
 
 prefillNow();
 render();
+/* Decisions finalize themselves: on page open and every 5 minutes
+   while the page stays open, any due horizon (+15m/+1h/+4h/+24h/+48h,
+   context, exit policy) is fetched automatically. No button press
+   needed; failures stay pending and retry on the next cycle. */
+setTimeout(function(){ finalizeAllDue(false); }, 1500);
+setInterval(function(){ finalizeAllDue(false); }, 5 * 60 * 1000);
 recoverFromIdb();
 requestPersistentStorage();
 refreshBaseRate();
