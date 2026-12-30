@@ -1821,6 +1821,36 @@ document.getElementById("importCsvFile")
     });
     ev.target.value = "";
   });
+function importSovereignSignals(){
+  var url = "https://raw.githubusercontent.com/" +
+    "sahilsingh98356203-tech/guardial-capital-guard/main/sovereign-log.jsonl";
+  return fetch(url, { cache: "no-store" }).then(function(r){
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.text();
+  }).then(function(text){
+    var alerts = [];
+    text.split(/\n/).forEach(function(line){
+      line = line.trim(); if (!line) return;
+      try {
+        var e = JSON.parse(line), r = e.reading || {};
+        var ts = Date.parse(e.ts_utc || "");
+        if (!(ts > 0) || !(r.last > 0)) return;
+        if (e.side !== "Buying" && e.side !== "Selling") return;
+        alerts.push({ id: "sovereign-" + hashStr(e.ts_utc + "|" + e.side + "|" + r.last),
+          ts: ts, side: e.side, price: r.last, symbol: "BTCUSDT",
+          signals: null, bandPct: null, flow15: null, flow60: null,
+          volX: null, risk: null,
+          note: "Real example alert from GUARDIAL Sovereign (auto-captured " +
+            "by sovereign watcher, score " + (r.score ?? "?") +
+            ", CONF " + (r.confidence ?? "?") + "%).",
+          context: null, outcome: null });
+      } catch(err) {}
+    });
+    var m = mergeAlerts(state.alerts, alerts);
+    if (m.added) { saveState(); render(); finalizeAllDue(false);
+      msg("dataMsg", m.added + " Sovereign signal(s) auto-imported."); }
+  }).catch(function(){});
+}
 function importWatcherFirings(manual){
   var url = "https://raw.githubusercontent.com/" +
     "sahilsingh98356203-tech/guardial-capital-guard/main/alarm-log.jsonl";
@@ -2093,6 +2123,7 @@ render();
 setTimeout(function(){ finalizeAllDue(false); }, 1500);
 setInterval(function(){ finalizeAllDue(false); }, 5 * 60 * 1000);
 setTimeout(function(){ importWatcherFirings(false); }, 2500);
+setTimeout(function(){ importSovereignSignals(); }, 3000);
 recoverFromIdb();
 requestPersistentStorage();
 refreshBaseRate();
