@@ -268,9 +268,10 @@ it never declares a proven edge.</p>
       <input id="importCsvFile" type="file" accept=".csv,text/csv"
         style="display:none">
     </label>
-    <button id="importWatcherBtn" class="secondary" type="button">Import watcher firings</button>
+    <button id="importWatcherBtn" class="secondary" type="button">Check alarm agreement</button>
     <button id="reportBtn" class="secondary" type="button">Download track-record report</button>
     <button id="badgeBtn" class="secondary" type="button">Download verdict badge (SVG)</button>
+    <button id="sovereignOnlyBtn" class="secondary" type="button">Keep Sovereign alerts only</button>
     <button id="clearBtn" class="secondary" type="button">Clear all</button>
   </div>
   <p class="note">Bring your own signals: CSV import accepts alerts from any
@@ -1819,7 +1820,7 @@ function importWatcherFirings(manual){
     return r.text();
   }).then(function(text){
     var parsed = parseAlarmLog(text);
-    var r = mergeAlerts(state.alerts, parsed.alerts);
+    var r = { added: 0, skipped: parsed.alerts.length };
     var tagged = 0;
     state.alerts.forEach(function(a){
       if (alertSource(a) === "alarm") return;
@@ -1835,12 +1836,11 @@ function importWatcherFirings(manual){
     if (tagged) { saveState(); render(); }
     if (r.added || r.completed) { saveState(); render(); }
     if (manual || r.added)
-      msg("dataMsg", "Watcher import: " + r.added +
-        " FIRING alert(s) added, " + r.skipped +
-        " already logged, " + parsed.watch +
-        " WATCH entr(ies) not counted as alerts. " +
-        "Outcomes finalize automatically.");
-    if (r.added) finalizeAllDue(false);
+      msg("dataMsg", "Alarm agreement checked against " +
+        (parsed.entries || []).length + " watcher entr(ies). " +
+        "Alarm firings are NOT added as alerts — Sovereign alerts " +
+        "only; the alarm is the confirmation witness.");
+    
   }).catch(function(err){
     if (manual)
       msg("dataMsg", "Watcher import failed: " + err.message +
@@ -1864,6 +1864,26 @@ document.getElementById("badgeBtn").addEventListener("click", function(){
   msg("dataMsg", "Verdict badge downloaded (SVG). It shows the " +
     "verdict and the sample behind it — uncertainty included.");
 });
+document.getElementById("sovereignOnlyBtn")
+  .addEventListener("click", function(){
+    var keep = state.alerts.filter(function(a){
+      return alertSource(a) === "sovereign"; });
+    var remove = state.alerts.length - keep.length;
+    if (!remove) {
+      msg("dataMsg", "Already Sovereign-only: " + keep.length +
+        " alert(s), nothing to remove.");
+      return;
+    }
+    if (!window.confirm("Remove " + remove + " non-Sovereign " +
+        "alert(s) (alarm / CSV / manual) and keep only the " +
+        keep.length + " Sovereign alert(s)? Export first if unsure."))
+      return;
+    state.alerts = keep;
+    saveState(); render();
+    msg("dataMsg", "Removed " + remove + " non-Sovereign alert(s). " +
+      keep.length + " Sovereign alert(s) remain. Alarm agreement " +
+      "tags still update automatically.");
+  });
 document.getElementById("clearBtn").addEventListener("click", function(){
   if (!window.confirm("Clear ALL logged alerts? Export first if you " +
       "want to keep them. This cannot be undone."))
