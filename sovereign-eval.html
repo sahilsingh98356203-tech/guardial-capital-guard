@@ -1836,7 +1836,7 @@ function importSovereignSignals(){
         var ts = Date.parse(e.ts_utc || "");
         if (!(ts > 0) || !(r.last > 0)) return;
         if (e.side !== "Buying" && e.side !== "Selling") return;
-        alerts.push({ id: "sovereign-" + hashStr(e.ts_utc + "|" + e.side + "|" + r.last),
+        alerts.push({ id: "sovereign-" + simpleHash(e.ts_utc + "|" + e.side + "|" + r.last),
           ts: ts, side: e.side, price: r.last, symbol: "BTCUSDT",
           signals: null, bandPct: null, flow15: null, flow60: null,
           volX: null, risk: null,
