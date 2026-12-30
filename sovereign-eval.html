@@ -803,12 +803,17 @@ function summarize(alerts){
    outcome prices that are still missing. An existing horizon price
    is never replaced, even by a different imported value. */
 function parseAlarmLog(text){
-  var alerts = [], invalid = 0, watch = 0;
+  var alerts = [], invalid = 0, watch = 0, entries = [];
   String(text || "").split(/\r?\n/).forEach(function(line){
     if (!line.trim()) return;
     var e; try { e = JSON.parse(line); } catch (err) { invalid++; return; }
     var r = e && e.reading;
     if (!r || (r.state !== "FIRING" && r.state !== "WATCH")) { invalid++; return; }
+    var ets = Date.parse(e.ts_utc || "");
+    var eside = r.dir === "Buying" ? "Buying"
+      : r.dir === "Selling" ? "Selling" : null;
+    if (ets > 0 && eside)
+      entries.push({ ts: ets, side: eside, state: r.state });
     if (r.state === "WATCH") { watch++; return; }
     var ts = Date.parse(e.ts_utc || "");
     var side = r.dir === "Buying" ? "Buying"
@@ -828,7 +833,8 @@ function parseAlarmLog(text){
         "24/7 watcher (" + (e.source || "watcher") + ").",
       outcome: null });
   });
-  return { alerts: alerts, invalid: invalid, watch: watch };
+  return { alerts: alerts, invalid: invalid, watch: watch,
+    entries: entries };
 }
 function mergeAlerts(existing, incoming){
   var byId = {};
@@ -1254,6 +1260,9 @@ function render(){
           fmtTs(a.ts + HORIZON_MS) + ")</div>";
     return "<tr><td class='l'>" + fmtTs(a.ts) +
       (a.note ? "<div class='small'>" + esc(a.note) + "</div>" : "") +
+      (a.alarmAgree ? "<div class='small'>Big Move Alarm within ±1h: " +
+        (a.alarmAgree === "none" ? "no agreement" :
+         a.alarmAgree + " agreed") + "</div>" : "") +
       decision + contextLine(a) +
       "</td><td class='l'><span class='badge " +
       (a.side === "Selling" ? "b-sell" : "b-buy") + "'>" + a.side +
@@ -1811,6 +1820,19 @@ function importWatcherFirings(manual){
   }).then(function(text){
     var parsed = parseAlarmLog(text);
     var r = mergeAlerts(state.alerts, parsed.alerts);
+    var tagged = 0;
+    state.alerts.forEach(function(a){
+      if (alertSource(a) === "alarm") return;
+      var best = "none";
+      (parsed.entries || []).forEach(function(e){
+        if (e.side === a.side && Math.abs(e.ts - a.ts) <= 3600000) {
+          if (e.state === "FIRING") best = "FIRING";
+          else if (best !== "FIRING") best = "WATCH";
+        }
+      });
+      if (a.alarmAgree !== best) { a.alarmAgree = best; tagged++; }
+    });
+    if (tagged) { saveState(); render(); }
     if (r.added || r.completed) { saveState(); render(); }
     if (manual || r.added)
       msg("dataMsg", "Watcher import: " + r.added +
