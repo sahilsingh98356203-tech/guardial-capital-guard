@@ -176,6 +176,10 @@ function render(res,signals,opts){
     "</td><td>"+t.reason+'</td><td class="'+(t.pnl>=0?"pos":"neg")+'">'+(t.pnl>=0?"+":"")+fmt(t.pnl)+
     "</td><td>"+fmt(t.equity)+"</td></tr>";}).join(""):
     '<tr><td colspan="8">No closed paper trades yet. '+(res.open?"A long position is open from the latest Sovereign Buying signal; it exits at the horizon or on a Selling signal.":"Waiting for the next Sovereign signal.")+"</td></tr>";
+  if(signals.length){
+    var bh=(signals[signals.length-1].price-signals[0].price)/signals[0].price*100;
+    document.getElementById("verdict").textContent+=" Buy-and-hold BTC over the same signal window: "+(bh>=0?"+":"")+fmt(bh)+"% (before costs) — signals must beat simply holding.";
+  }
   document.getElementById("note").textContent="Signals source: public sovereign-log.jsonl (auto-captured Sovereign STRONG verdicts). Exit prices: Binance 1m candle closes at the exact horizon minute. Costs: "+opts.comm+"% commission + "+opts.slip+"% slippage per side.";
   var c=document.getElementById("equity"),x=c.getContext("2d");
   x.clearRect(0,0,c.width,c.height);
