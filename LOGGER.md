@@ -21,3 +21,10 @@ Known downtime / gaps (logger not gapless — do not mistake a gap for
 Judging rule: strategy frozen (TP +1.0% / SL -0.5% / 24h backstop, 1x, paper).
 Judge only after 30+ closed trades over 10+ days, net of costs, vs
 buy-and-hold. Until then: INSUFFICIENT EVIDENCE.
+
+Signal version change: v2 installed 2026-12-31T15:27Z (21:57 IST), before the
+2027-01-01T00:00Z clean count. Changes: STRONG needs large-trade direction
+(buy ratio >0.6 Buying / <0.4 Selling), mirrored +/-0.2% price limits, score
+no longer pins at 100, confidence floored. v1 kept for reference by operator.
+Watcher logs Buying only for STRONG_BULLISH_ACCUMULATION and Selling only for
+STRONG_BEARISH_DISTRIBUTION; each log line carries signal_version.
