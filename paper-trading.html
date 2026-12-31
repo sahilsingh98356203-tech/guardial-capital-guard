@@ -123,11 +123,13 @@ function simulate(signals,opts){
   var chain=Promise.resolve();
   signals.forEach(function(s){
     chain=chain.then(function(){
-      if(open&&s.ts>=open.exitTs){
-        var o=open;
+      if(open){
+        var o=open,cap=Math.min(s.ts,o.exitTs),saved=o.exitTs;
+        o.exitTs=cap;
         return pathExit(o).then(function(hit){
+          o.exitTs=saved;
           if(hit)closeTrade(hit.ts,hit.price,hit.reason);
-          else return candleClose(o.exitTs).then(function(px){closeTrade(o.exitTs,px,"horizon +"+opts.exitH+"h");});
+          else if(s.ts>=saved)return candleClose(saved).then(function(px){closeTrade(saved,px,"max holding +"+opts.exitH+"h");});
         });
       }
     }).then(function(){
@@ -142,11 +144,11 @@ function simulate(signals,opts){
   });
   return chain.then(function(){
     if(open){
-      if(Date.now()>=open.exitTs){
-        var o2=open;
-        return pathExit(o2).then(function(hit){
+      if(true){
+        var o2=open,saved2=o2.exitTs;o2.exitTs=Math.min(Date.now(),saved2);
+        return pathExit(o2).then(function(hit){o2.exitTs=saved2;
           if(hit)closeTrade(hit.ts,hit.price,hit.reason);
-          else return candleClose(o2.exitTs).then(function(px){closeTrade(o2.exitTs,px,"horizon +"+opts.exitH+"h");});
+          else if(Date.now()>=saved2)return candleClose(saved2).then(function(px){closeTrade(saved2,px,"max holding +"+opts.exitH+"h");});
         })
           .then(function(){return{trades:trades,equity:equity,open:null};});
       }
