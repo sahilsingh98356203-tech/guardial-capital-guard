@@ -12,3 +12,4 @@
 {"ts_utc": "2026-12-31T04:15:15Z", "source": "muse-watcher", "reading": {"state": "WATCH", "agree": 3, "dir": "Buying", "last": 51270.07, "flow15": 24.6, "flow60": 11.2, "volRatio": 0.42, "trend4": 2.33}}
 {"ts_utc": "2026-12-31T07:32:32Z", "source": "muse-watcher", "reading": {"state": "WATCH", "agree": 3, "dir": "Buying", "last": 51225.97, "flow15": 34.2, "flow60": 12.6, "volRatio": 1.21, "trend4": 0.59}}
 {"ts_utc": "2026-12-31T08:54:26Z", "source": "muse-watcher", "reading": {"state": "WATCH", "agree": 3, "dir": "Selling", "last": 51065.44, "flow15": -15.7, "flow60": -11.8, "volRatio": 0.86, "trend4": -0.66}}
+{"ts_utc": "2026-12-31T16:51:46Z", "source": "github-actions", "reading": {"state": "FIRING", "agree": 4, "dir": "Selling", "last": 48935.15, "flow15": -18.0, "flow60": -22.6, "volRatio": 1.27, "trend4": -4.02}}
