@@ -3,3 +3,12 @@
 {"ts_utc": "2026-12-30T14:55:05Z", "source": "muse-watcher", "reading": {"state": "WATCH", "agree": 3, "dir": "Buying", "last": 49148.25, "flow15": 18.7, "flow60": 16.5, "volRatio": 1.66, "trend4": 0.68}}
 {"ts_utc": "2026-12-30T18:24:42Z", "source": "muse-watcher", "reading": {"state": "FIRING", "agree": 4, "dir": "Selling", "last": 48427.81, "flow15": -54.7, "flow60": -32.2, "volRatio": 2.15, "trend4": -1.13}}
 {"ts_utc": "2026-12-30T18:26:40Z", "source": "muse-watcher", "reading": {"state": "WATCH", "agree": 3, "dir": "Selling", "last": 48437.94, "flow15": -44.3, "flow60": -32.0, "volRatio": 1.71, "trend4": -1.12}}
+{"ts_utc": "2026-12-30T21:01:08Z", "source": "muse-watcher", "reading": {"state": "WATCH", "agree": 3, "dir": "Selling", "last": 48245.35, "flow15": -23.1, "flow60": -22.9, "volRatio": 1.15, "trend4": -0.76}}
+{"ts_utc": "2026-12-30T22:10:15Z", "source": "muse-watcher", "reading": {"state": "WATCH", "agree": 3, "dir": "Buying", "last": 49204.07, "flow15": 23.4, "flow60": 4.2, "volRatio": 1.15, "trend4": 1.9}}
+{"ts_utc": "2026-12-30T22:20:59Z", "source": "muse-watcher", "reading": {"state": "FIRING", "agree": 5, "dir": "Buying", "last": 49864.69, "flow15": 41.8, "flow60": 14.7, "volRatio": 2.97, "trend4": 3.39}}
+{"ts_utc": "2026-12-31T01:00:49Z", "source": "muse-watcher", "reading": {"state": "WATCH", "agree": 3, "dir": "Buying", "last": 51216.66, "flow15": 6.0, "flow60": 31.1, "volRatio": 1.05, "trend4": 6.07}}
+{"ts_utc": "2026-12-31T01:11:15Z", "source": "muse-watcher", "reading": {"state": "FIRING", "agree": 4, "dir": "Buying", "last": 51650.33, "flow15": 22.0, "flow60": 28.3, "volRatio": 2.05, "trend4": 7.02}}
+{"ts_utc": "2026-12-31T01:20:22Z", "source": "muse-watcher", "reading": {"state": "WATCH", "agree": 3, "dir": "Buying", "last": 51511.69, "flow15": 14.3, "flow60": 21.6, "volRatio": 2.23, "trend4": 6.72}}
+{"ts_utc": "2026-12-31T04:15:15Z", "source": "muse-watcher", "reading": {"state": "WATCH", "agree": 3, "dir": "Buying", "last": 51270.07, "flow15": 24.6, "flow60": 11.2, "volRatio": 0.42, "trend4": 2.33}}
+{"ts_utc": "2026-12-31T07:32:32Z", "source": "muse-watcher", "reading": {"state": "WATCH", "agree": 3, "dir": "Buying", "last": 51225.97, "flow15": 34.2, "flow60": 12.6, "volRatio": 1.21, "trend4": 0.59}}
+{"ts_utc": "2026-12-31T08:54:26Z", "source": "muse-watcher", "reading": {"state": "WATCH", "agree": 3, "dir": "Selling", "last": 51065.44, "flow15": -15.7, "flow60": -11.8, "volRatio": 0.86, "trend4": -0.66}}
