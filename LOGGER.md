@@ -28,3 +28,7 @@ Signal version change: v2 installed 2026-12-31T15:27Z (21:57 IST), before the
 no longer pins at 100, confidence floored. v1 kept for reference by operator.
 Watcher logs Buying only for STRONG_BULLISH_ACCUMULATION and Selling only for
 STRONG_BEARISH_DISTRIBUTION; each log line carries signal_version.
+
+Version C pre-registered 2027-01-01 (owner approved): trailing exit as B,
+entry only score>=85 AND confidence>=80 AND no opposite Selling in prior
+60 min. Count starts 2027-01-02T00:00Z. A and B unchanged/frozen.

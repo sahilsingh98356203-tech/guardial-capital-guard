@@ -76,6 +76,13 @@ a{color:var(--gold)}
 <div style="overflow-x:auto"><table>
 <thead><tr><th>Entry (UTC)</th><th>Entry</th><th>Exit (UTC)</th><th>Exit</th><th>Reason</th><th>Net P&amp;L</th><th>Equity</th></tr></thead>
 <tbody id="btrades"><tr><td colspan="7">Loading…</td></tr></tbody></table></div></div>
+<div class="card"><h3>Version C: strong-signals only (pre-registered 2027-01-01)</h3>
+<p class="small">Same trailing exit as Version B, but entry ONLY when score &ge;85 AND confidence &ge;80 AND no opposite Selling signal in the prior 60 minutes. Fewer trades, stronger evidence per trade. No signal is sureshot. Count starts 2027-01-02T00:00Z; judged at 30+ closed over 10+ days. Rules frozen; A and B unchanged.</p>
+<div class="grid" id="cstats"></div>
+<p class="small" id="cverdict"></p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Entry (UTC)</th><th>Entry</th><th>Exit (UTC)</th><th>Exit</th><th>Reason</th><th>Net P&amp;L</th><th>Equity</th></tr></thead>
+<tbody id="ctrades"><tr><td colspan="7">Loading…</td></tr></tbody></table></div></div>
 </div>
 
 <script src="https://s3.tradingview.com/tv.js"></script>
@@ -241,18 +248,18 @@ function simulateB(signals,opts,now){
     return{trades:trades,equity:equity,open:open};
   });
 }
-function renderB(res,opts){
+function renderB(res,opts,prefix){prefix=prefix||"b";
   var n=res.trades.length,wins=res.trades.filter(function(t){return t.pnl>0;}).length;
   function sign(v){return(v>=0?"+":"")+fmt(v);}
   function time(t){return new Date(t).toISOString().slice(0,16).replace("T"," ");}
   var o=res.open,stats=[["Equity (closed)",fmt(res.equity)+" USDT"],["Closed P&L",sign(res.equity-opts.capital)],
     ["Closed trades",n],["Win rate",n?fmt(wins/n*100,0)+"%":"—"],
     ["Open position",o?"LONG @ "+fmt(o.price):"none"],["Open P&L if closed now",o?sign(o.pnl):"—"]];
-  document.getElementById("bstats").innerHTML=stats.map(function(s){
+  document.getElementById(prefix+"stats").innerHTML=stats.map(function(s){
     return '<div class="stat"><b>'+s[1]+'</b><span>'+s[0]+'</span></div>';}).join("");
   var days=n?(res.trades[n-1].exitTs-res.trades[0].entryTs)/86400000:0;
-  document.getElementById("bverdict").textContent=(n<30||days<10)?"INSUFFICIENT EVIDENCE: "+n+" closed trade(s) over "+fmt(days,1)+" day(s). Needs 30+ over 10+ days.":"30+ closed trades over 10+ days: still compare with holding and random entries.";
-  document.getElementById("btrades").innerHTML=n?res.trades.map(function(t){
+  document.getElementById(prefix+"verdict").textContent=(n<30||days<10)?"INSUFFICIENT EVIDENCE: "+n+" closed trade(s) over "+fmt(days,1)+" day(s). Needs 30+ over 10+ days.":"30+ closed trades over 10+ days: still compare with holding and random entries.";
+  document.getElementById(prefix+"trades").innerHTML=n?res.trades.map(function(t){
     return "<tr><td>"+time(t.entryTs)+"</td><td>"+fmt(t.entry)+"</td><td>"+time(t.exitTs)+"</td><td>"+fmt(t.exit)+"</td><td>"+t.reason+
     '</td><td class="'+(t.pnl>=0?"pos":"neg")+'">'+sign(t.pnl)+"</td><td>"+fmt(t.equity)+"</td></tr>";}).join(""):
     '<tr><td colspan="7">No closed trades yet.</td></tr>';
@@ -269,6 +276,14 @@ function run(){
   loadSignals().then(function(signals){
     simulateB(signals,opts,Date.now()).then(function(res){renderB(res,opts);}).catch(function(e){
       document.getElementById("btrades").innerHTML='<tr><td colspan="7">Version B could not load: '+e.message+"</td></tr>";});
+    var cStart=Date.parse("2027-01-02T00:00:00Z");
+    var cSignals=signals.filter(function(sg,i){
+      if(sg.ts<cStart||sg.side!=="Buying"||!(sg.score>=85)||!(sg.conf>=80))return false;
+      for(var j=0;j<signals.length;j++){var o=signals[j];
+        if(o.side==="Selling"&&o.ts<sg.ts&&sg.ts-o.ts<=3600000)return false;}
+      return true;});
+    simulateB(cSignals,opts,Date.now()).then(function(res){renderB(res,opts,"c");}).catch(function(e){
+      document.getElementById("ctrades").innerHTML='<tr><td colspan="7">Version C could not load: '+e.message+"</td></tr>";});
     return simulate(signals,opts).then(function(res){render(res,signals,opts);});
   }).catch(function(e){
     document.getElementById("trades").innerHTML='<tr><td colspan="8">Could not load signals: '+e.message+"</td></tr>";});
