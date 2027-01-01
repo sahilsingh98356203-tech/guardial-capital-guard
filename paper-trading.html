@@ -69,6 +69,13 @@ a{color:var(--gold)}
 <thead><tr><th>Entry (UTC)</th><th>Side</th><th>Entry</th><th>Exit (UTC)</th><th>Exit</th><th>Reason</th><th>Net P&amp;L</th><th>Equity</th></tr></thead>
 <tbody id="trades"><tr><td colspan="8">Loading Sovereign signals…</td></tr></tbody></table></div>
 <p class="small" id="note"></p></div>
+<div class="card"><h3>Version B: trailing exit</h3>
+<p class="small">Same Sovereign Buying signals, same capital, position size, leverage and costs as above. Stop at −2%. At +2.5% the trade stays open and the highest 1m close is tracked; it closes when price falls 1% from that high. No time limit, no exit on Selling. One position at a time. All levels are checked on 1m candle closes, so fills can be beyond them.</p>
+<div class="grid" id="bstats"></div>
+<p class="small" id="bverdict"></p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Entry (UTC)</th><th>Entry</th><th>Exit (UTC)</th><th>Exit</th><th>Reason</th><th>Net P&amp;L</th><th>Equity</th></tr></thead>
+<tbody id="btrades"><tr><td colspan="7">Loading…</td></tr></tbody></table></div></div>
 </div>
 
 <script src="https://s3.tradingview.com/tv.js"></script>
@@ -89,7 +96,7 @@ function loadSignals(){
     var out=[];
     text.split(/\n/).forEach(function(line){line=line.trim();if(!line)return;
       try{var e=JSON.parse(line),r=e.reading||{},ts=Date.parse(e.ts_utc||"");
-        if(ts>0&&r.last>0&&(e.side==="Buying"||e.side==="Selling"))
+        if(ts>=Date.parse("2027-01-01T00:00:00Z")&&r.last>0&&(e.side==="Buying"||e.side==="Selling"))
           out.push({ts:ts,side:e.side,price:r.last,score:r.score,conf:r.confidence});
       }catch(err){}});
     out.sort(function(a,b){return a.ts-b.ts;});
@@ -108,9 +115,10 @@ function simulate(signals,opts){
   }
   function pathExit(o){
     function page(start){
+      if(start>o.exitTs)return Promise.resolve(null);
       var url="https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1m&startTime="+
         start+"&endTime="+o.exitTs+"&limit=1000";
-      return fetch(url).then(function(r){return r.json();}).then(function(ks){
+      return fetch(url).then(function(r){if(!r.ok)throw new Error("Binance HTTP "+r.status);return r.json();}).then(function(ks){
         for(var i=0;i<ks.length;i++){
           var px=parseFloat(ks[i][4]),chg=(px-o.price)/o.price*100;
           if(chg>=opts.tp)return{ts:ks[i][0],price:px,reason:"take-profit +"+opts.tp+"%"};
@@ -146,12 +154,12 @@ function simulate(signals,opts){
   return chain.then(function(){
     if(open){
       if(true){
-        var o2=open,saved2=o2.exitTs;o2.exitTs=Math.min(Date.now(),saved2);
+        var o2=open,saved2=o2.exitTs;o2.exitTs=Math.min(Date.now()-60000,saved2);
         return pathExit(o2).then(function(hit){o2.exitTs=saved2;
           if(hit)closeTrade(hit.ts,hit.price,hit.reason);
           else if(Date.now()>=saved2)return candleClose(saved2).then(function(px){closeTrade(saved2,px,"max holding +"+opts.exitH+"h");});
         })
-          .then(function(){return{trades:trades,equity:equity,open:null};});
+          .then(function(){return{trades:trades,equity:equity,open:open};});
       }
       return{trades:trades,equity:equity,open:open};
     }
@@ -166,8 +174,9 @@ function render(res,signals,opts){
     ["Sovereign signals",signals.length],["Open position",res.open?"LONG @ "+fmt(res.open.price):"none"]];
   document.getElementById("stats").innerHTML=stats.map(function(s){
     return '<div class="stat"><b>'+s[1]+'</b><span>'+s[0]+'</span></div>';}).join("");
-  document.getElementById("verdict").textContent=res.trades.length<30?
-    "INSUFFICIENT EVIDENCE — paper P&L on "+res.trades.length+" closed trade(s) proves nothing yet. Verdict needs 30+ signals over 10+ days, same gate as the evaluation log.":
+  var days=res.trades.length?(res.trades[res.trades.length-1].exitTs-res.trades[0].entryTs)/86400000:0;
+  document.getElementById("verdict").textContent=(res.trades.length<30||days<10)?
+    "INSUFFICIENT EVIDENCE — paper P&L on "+res.trades.length+" closed trade(s) over "+fmt(days,1)+" day(s), counted from 2027-01-01 UTC, proves nothing yet. Verdict needs 30+ closed trades over 10+ days, same gate as the evaluation log.":
     "30+ closed paper trades: compare against the evaluation log verdict before trusting any of this.";
   document.getElementById("trades").innerHTML=res.trades.length?res.trades.map(function(t){
     return "<tr><td>"+new Date(t.entryTs).toISOString().slice(0,16).replace("T"," ")+"</td>"+
@@ -191,6 +200,63 @@ function render(res,signals,opts){
     i?x.lineTo(px,py):x.moveTo(px,py);});
   x.stroke();
 }
+var B={stop:2,arm:2.5,trail:1};
+function simulateB(signals,opts,now){
+  var equity=opts.capital,trades=[],open=null,freeFrom=0,end=now-60000;
+  function net(o,px){
+    var proceeds=o.notional/(o.price*(1+opts.slip/100))*px*(1-opts.slip/100);
+    return proceeds*(1-opts.comm/100)-o.notional*(1+opts.comm/100);
+  }
+  function walk(o,from){
+    if(from>end)return Promise.resolve(null);
+    var url="https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1m&startTime="+from+"&endTime="+end+"&limit=1000";
+    return fetch(url).then(function(r){if(!r.ok)throw new Error("Binance HTTP "+r.status);return r.json();}).then(function(ks){
+      for(var i=0;i<ks.length;i++){
+        var px=parseFloat(ks[i][4]);o.last=px;
+        if(o.peak===null){
+          if(px<=o.price*(1-B.stop/100))return{ts:ks[i][0]+60000,price:px,reason:"stop -"+B.stop+"%"};
+          if(px>=o.price*(1+B.arm/100))o.peak=px;
+        }else{
+          o.peak=Math.max(o.peak,px);
+          if(px<=o.peak*(1-B.trail/100))return{ts:ks[i][0]+60000,price:px,reason:"trail (high "+fmt(o.peak)+")"};
+        }
+      }
+      return ks.length===1000?walk(o,ks[999][0]+60000):null;
+    });
+  }
+  var chain=Promise.resolve();
+  signals.forEach(function(s){
+    chain=chain.then(function(){
+      if(open||s.side!=="Buying"||s.ts<freeFrom)return;
+      var o={ts:s.ts,price:s.price,notional:equity*opts.pospct/100*opts.lev,peak:null,last:s.price};
+      return walk(o,o.ts).then(function(hit){
+        if(!hit){open=o;return;}
+        var pnl=net(o,hit.price);equity+=pnl;freeFrom=hit.ts;
+        trades.push({entryTs:o.ts,entry:o.price,exitTs:hit.ts,exit:hit.price,reason:hit.reason,pnl:pnl,equity:equity});
+      });
+    });
+  });
+  return chain.then(function(){
+    if(open)open.pnl=net(open,open.last);
+    return{trades:trades,equity:equity,open:open};
+  });
+}
+function renderB(res,opts){
+  var n=res.trades.length,wins=res.trades.filter(function(t){return t.pnl>0;}).length;
+  function sign(v){return(v>=0?"+":"")+fmt(v);}
+  function time(t){return new Date(t).toISOString().slice(0,16).replace("T"," ");}
+  var o=res.open,stats=[["Equity (closed)",fmt(res.equity)+" USDT"],["Closed P&L",sign(res.equity-opts.capital)],
+    ["Closed trades",n],["Win rate",n?fmt(wins/n*100,0)+"%":"—"],
+    ["Open position",o?"LONG @ "+fmt(o.price):"none"],["Open P&L if closed now",o?sign(o.pnl):"—"]];
+  document.getElementById("bstats").innerHTML=stats.map(function(s){
+    return '<div class="stat"><b>'+s[1]+'</b><span>'+s[0]+'</span></div>';}).join("");
+  var days=n?(res.trades[n-1].exitTs-res.trades[0].entryTs)/86400000:0;
+  document.getElementById("bverdict").textContent=(n<30||days<10)?"INSUFFICIENT EVIDENCE: "+n+" closed trade(s) over "+fmt(days,1)+" day(s). Needs 30+ over 10+ days.":"30+ closed trades over 10+ days: still compare with holding and random entries.";
+  document.getElementById("btrades").innerHTML=n?res.trades.map(function(t){
+    return "<tr><td>"+time(t.entryTs)+"</td><td>"+fmt(t.entry)+"</td><td>"+time(t.exitTs)+"</td><td>"+fmt(t.exit)+"</td><td>"+t.reason+
+    '</td><td class="'+(t.pnl>=0?"pos":"neg")+'">'+sign(t.pnl)+"</td><td>"+fmt(t.equity)+"</td></tr>";}).join(""):
+    '<tr><td colspan="7">No closed trades yet.</td></tr>';
+}
 function run(){
   var opts={capital:parseFloat(document.getElementById("capital").value)||10000,
     pospct:parseFloat(document.getElementById("pospct").value)||25,
@@ -201,6 +267,8 @@ function run(){
     tp:parseFloat(document.getElementById("tp").value)||1,
     sl:parseFloat(document.getElementById("sl").value)||0.5};
   loadSignals().then(function(signals){
+    simulateB(signals,opts,Date.now()).then(function(res){renderB(res,opts);}).catch(function(e){
+      document.getElementById("btrades").innerHTML='<tr><td colspan="7">Version B could not load: '+e.message+"</td></tr>";});
     return simulate(signals,opts).then(function(res){render(res,signals,opts);});
   }).catch(function(e){
     document.getElementById("trades").innerHTML='<tr><td colspan="8">Could not load signals: '+e.message+"</td></tr>";});
