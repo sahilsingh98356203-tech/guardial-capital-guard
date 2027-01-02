@@ -32,3 +32,7 @@ STRONG_BEARISH_DISTRIBUTION; each log line carries signal_version.
 Version C pre-registered 2027-01-01 (owner approved): trailing exit as B,
 entry only score>=85 AND confidence>=80 AND no opposite Selling in prior
 60 min. Count starts 2027-01-02T00:00Z. A and B unchanged/frozen.
+
+Version D anti flip-flop pre-registered 2027-01-02 (owner approved): entry
+only two Buying within 90 min, score>=75, conf>=65, no Selling prior 60 min,
+trailing exit as B/C. Count starts 2027-01-03T00:00Z. A/B/C unchanged.
